@@ -34,6 +34,7 @@ import {
 
 const STORE_KEY = 'theother_v2_store_v1';
 const STORE_BAK_KEY = 'theother_v2_store_bak';
+const PRESET_CLEANUP_KEY = 'theother_v2_preset_cleanup_v1';
 const FOCUS_NOTIF_ID = 1001;
 const DAILY_REMINDER_NOTIF_ID = 2001;
 
@@ -257,202 +258,17 @@ function spawnNextOccurrence(orig: Task, nextId: number, nextOrder: number): Tas
 // ───────────────────────────── Seed & Sanitize ─────────────────────────────
 
 function createSeedStore(): StoreData {
-  const t = todayDate();
-  const d0 = toDateStr(t);
-  const d1 = toDateStr(addDays(t, 1));
-  const d2 = toDateStr(addDays(t, 2));
-  const dm1 = toDateStr(addDays(t, -1));
-  const dm2 = toDateStr(addDays(t, -2));
-  const dm3 = toDateStr(addDays(t, -3));
-  const dm4 = toDateStr(addDays(t, -4));
-  const dm5 = toDateStr(addDays(t, -5));
-
   return {
     schema: 5,
     theme: 'ink',
-    next_id: 6,
-    next_habit_id: 5,
+    next_id: 1,
+    next_habit_id: 1,
     disabled: [],
     fields: [],
-    projects: [
-      { id: 'proj-work', name: '工作研发', color: '#7C6FF7', order: 1 },
-      { id: 'proj-life', name: '个人生活', color: '#34D399', order: 2 },
-      { id: 'proj-read', name: '阅读研究', color: '#FBBF24', order: 3 },
-    ],
-    habits: [
-      {
-        id: 1,
-        name: '深度阅读 30 分钟',
-        marks: [dm5, dm4, dm3, dm2, dm1, d0],
-        created: Date.now() - 86400000 * 30,
-        archived: false,
-        ended: null,
-        order: 1,
-        weekly: 5,
-        daily_target: 1,
-        counts: { [d0]: 1, [dm1]: 1, [dm2]: 1 },
-        notes: { [d0]: '读完《设计心理学》第四章' },
-        focus_mins: { [d0]: 30, [dm1]: 25 },
-        schedule_days: [],
-        skips: [],
-      },
-      {
-        id: 2,
-        name: '喝水 8 杯',
-        marks: [dm3, dm2, dm1],
-        created: Date.now() - 86400000 * 20,
-        archived: false,
-        ended: null,
-        order: 2,
-        weekly: 0,
-        daily_target: 8,
-        counts: { [d0]: 5, [dm1]: 8, [dm2]: 8, [dm3]: 8 },
-        notes: {},
-        focus_mins: {},
-        schedule_days: [],
-        skips: [],
-      },
-      {
-        id: 3,
-        name: '力量训练与拉伸',
-        marks: [dm4, dm2],
-        created: Date.now() - 86400000 * 25,
-        archived: false,
-        ended: null,
-        order: 3,
-        weekly: 3,
-        daily_target: 1,
-        counts: {},
-        notes: {},
-        focus_mins: { [dm2]: 45 },
-        schedule_days: [1, 3, 5],
-        skips: [],
-      },
-      {
-        id: 4,
-        name: '早睡（23:30 前）',
-        marks: [dm5, dm3, dm1],
-        created: Date.now() - 86400000 * 40,
-        archived: true,
-        ended: dm1,
-        order: 4,
-        weekly: 0,
-        daily_target: 1,
-        counts: {},
-        notes: {},
-        focus_mins: {},
-        schedule_days: [],
-        skips: [],
-      },
-    ],
-    tasks: [
-      {
-        id: 1,
-        title: '完成 The Other v2 架构评审与视觉验收',
-        notes: '检查暗色/亮色主题对比度、DPI 渲染与日历拖拽手感。',
-        done: false,
-        created: Date.now() - 86400000 * 2,
-        updated: Date.now(),
-        completed: null,
-        order: 1,
-        fields: { due: d0, priority: '高', tags: ['设计', '核心'] },
-        subtasks: [
-          { text: '核对侧边栏标签与快捷键', done: true },
-          { text: '验证跨天任务在日历月视图渲染', done: false },
-          { text: '确认后台专注计时器通知正常', done: false },
-        ],
-        repeat: null,
-        due_time: '18:00',
-        project_id: 'proj-work',
-        focus_mins: 25,
-      },
-      {
-        id: 2,
-        title: '精读《意识形态的崇高客体》第三章',
-        notes: '整理关于拉康「大他者」与符号秩序的读书笔记。',
-        done: false,
-        created: Date.now() - 86400000 * 3,
-        updated: Date.now(),
-        completed: null,
-        order: 2,
-        fields: { start: d0, due: d2, priority: '中', tags: ['拉康', '阅读'] },
-        subtasks: [],
-        repeat: null,
-        due_time: null,
-        project_id: 'proj-read',
-        focus_mins: 50,
-      },
-      {
-        id: 3,
-        title: '预约年度体检并同步日程',
-        notes: '',
-        done: false,
-        created: Date.now() - 86400000 * 5,
-        updated: Date.now(),
-        completed: null,
-        order: 3,
-        fields: { due: dm1, priority: '高', tags: ['健康'] },
-        subtasks: [],
-        repeat: null,
-        due_time: '10:00',
-        project_id: 'proj-life',
-        focus_mins: 0,
-      },
-      {
-        id: 4,
-        title: '整理下周工作复盘与 OKR 进度',
-        notes: '',
-        done: false,
-        created: Date.now() - 86400000,
-        updated: Date.now(),
-        completed: null,
-        order: 4,
-        fields: { due: d1, priority: '中', tags: ['复盘'] },
-        subtasks: [],
-        repeat: 'weekly',
-        due_time: null,
-        project_id: 'proj-work',
-        focus_mins: 0,
-      },
-      {
-        id: 5,
-        title: '调研桌面端与手机端数据同步方案',
-        notes: '',
-        done: false,
-        created: Date.now() - 86400000,
-        updated: Date.now(),
-        completed: null,
-        order: 5,
-        fields: { priority: '低', tags: ['灵感'] },
-        subtasks: [],
-        repeat: null,
-        due_time: null,
-        project_id: null,
-        focus_mins: 0,
-      },
-    ],
-    focus_sessions: [
-      {
-        id: 'fs-1',
-        started_at: Date.now() - 7200000,
-        ended_at: Date.now() - 5700000,
-        duration_mins: 25,
-        mode: 'countdown',
-        target_kind: 'task',
-        target_id: 1,
-        target_title: '完成 The Other v2 架构评审与视觉验收',
-      },
-      {
-        id: 'fs-2',
-        started_at: Date.now() - 3600000,
-        ended_at: Date.now() - 1800000,
-        duration_mins: 30,
-        mode: 'countdown',
-        target_kind: 'habit',
-        target_id: 1,
-        target_title: '深度阅读 30 分钟',
-      },
-    ],
+    projects: [],
+    habits: [],
+    tasks: [],
+    focus_sessions: [],
     prefs: {
       view: 'checkin',
       show_done: false,
@@ -479,6 +295,57 @@ function createSeedStore(): StoreData {
       window_maximized: false,
     },
   };
+}
+
+const LEGACY_PRESET_HABIT_NAMES = new Set([
+  '深度阅读 30 分钟',
+  '喝水 8 杯',
+  '力量训练与拉伸',
+  '早睡（23:30 前）',
+]);
+
+const LEGACY_PRESET_TASK_TITLES = new Set([
+  '完成 The Other v2 架构评审与视觉验收',
+  '精读《意识形态的崇高客体》第三章',
+  '预约年度体检并同步日程',
+  '整理下周工作复盘与 OKR 进度',
+  '调研桌面端与手机端数据同步方案',
+]);
+
+const LEGACY_PRESET_SESSION_IDS = new Set(['fs-1', 'fs-2']);
+const LEGACY_PRESET_PROJECT_IDS = new Set(['proj-work', 'proj-life', 'proj-read']);
+
+/** One-time cleanup so over-installing v2.0.1 removes v2.0.0 demo presets without touching user data. */
+function cleanupLegacyPresetsOnce(d: StoreData): boolean {
+  try {
+    if (localStorage.getItem(PRESET_CLEANUP_KEY) === '1') return false;
+  } catch {
+    return false;
+  }
+  const origHabits = d.habits.length;
+  const origTasks = d.tasks.length;
+  const origSess = d.focus_sessions.length;
+
+  d.habits = d.habits.filter((h) => !LEGACY_PRESET_HABIT_NAMES.has(h.name.trim()));
+  d.tasks = d.tasks.filter((t) => !LEGACY_PRESET_TASK_TITLES.has(t.title.trim()));
+  d.focus_sessions = d.focus_sessions.filter((s) => !LEGACY_PRESET_SESSION_IDS.has(s.id));
+
+  // Remove preset projects only if no user tasks reference them
+  const usedProjIds = new Set(d.tasks.map((t) => t.project_id).filter(Boolean));
+  d.projects = d.projects.filter(
+    (p) => !LEGACY_PRESET_PROJECT_IDS.has(p.id) || usedProjIds.has(p.id)
+  );
+
+  try {
+    localStorage.setItem(PRESET_CLEANUP_KEY, '1');
+  } catch {
+    // ignore
+  }
+  return (
+    d.habits.length !== origHabits ||
+    d.tasks.length !== origTasks ||
+    d.focus_sessions.length !== origSess
+  );
 }
 
 function sanitizeStore(d: StoreData) {
@@ -553,8 +420,21 @@ function loadData(): StoreData {
   if (!storeData) {
     try {
       const saved = localStorage.getItem(STORE_KEY) ?? localStorage.getItem(STORE_BAK_KEY);
-      storeData = saved ? (JSON.parse(saved) as StoreData) : createSeedStore();
-      sanitizeStore(storeData);
+      if (saved) {
+        storeData = JSON.parse(saved) as StoreData;
+        sanitizeStore(storeData);
+        if (cleanupLegacyPresetsOnce(storeData)) {
+          saveData();
+        }
+      } else {
+        storeData = createSeedStore();
+        try {
+          localStorage.setItem(PRESET_CLEANUP_KEY, '1');
+        } catch {
+          // ignore
+        }
+        sanitizeStore(storeData);
+      }
     } catch {
       storeData = createSeedStore();
     }

@@ -1269,55 +1269,7 @@ pub fn sanitize_data(data: &mut Data) {
 }
 
 fn seed_data() -> Data {
-    let mut data = Data::default();
-    let t = today();
-
-    let p_work = Project {
-        id: "proj-work".into(),
-        name: "工作".into(),
-        color: "#7C6FF7".into(),
-        order: 1.0,
-    };
-    let p_life = Project {
-        id: "proj-life".into(),
-        name: "生活".into(),
-        color: "#34D399".into(),
-        order: 2.0,
-    };
-    data.projects = vec![p_work, p_life];
-
-    let mut h1 = Habit::new(1, "阅读 30 分钟", 1.0);
-    h1.weekly = 5;
-    let mut h2 = Habit::new(2, "喝水 8 杯", 2.0);
-    h2.daily_target = 8;
-    let mut h3 = Habit::new(3, "规律运动", 3.0);
-    h3.schedule_days = vec![1, 3, 5];
-    for offset in [1, 2, 3] {
-        let d = t - Days::new(offset);
-        h1.toggle_day(d);
-    }
-    data.habits = vec![h1, h2, h3];
-    data.next_habit_id = 4;
-
-    let mut t1 = Task::new(1, "体验行内快速添加与 Ctrl+K 拼音命令面板", 1.0);
-    t1.set_span(Some((t, t)));
-    t1.fields.insert("priority".into(), Value::String("高".into()));
-    t1.fields.insert("tags".into(), Value::Array(vec![Value::String("入门".into())]));
-    t1.project_id = Some("proj-work".into());
-    t1.subtasks = vec![
-        SubTask { text: "按 Ctrl+K 输入「dk」快速搜索或切换视图".into(), done: false },
-        SubTask { text: "试试直接拖动看板卡片或日历任务".into(), done: false },
-    ];
-
-    let mut t2 = Task::new(2, "整理本周复盘与下周计划", 2.0);
-    t2.set_span(Some((t + Days::new(1), t + Days::new(2))));
-    t2.fields.insert("priority".into(), Value::String("中".into()));
-    t2.project_id = Some("proj-life".into());
-    t2.repeat = Some(RepeatRule::Weekly);
-
-    data.tasks = vec![t1, t2];
-    data.next_id = 3;
-    data
+    Data::default()
 }
 
 #[cfg(test)]

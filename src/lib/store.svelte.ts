@@ -1,4 +1,4 @@
-import { api } from './api';
+import { api, syncMobileStatusBar } from './api';
 import { playFocusChime } from './sound';
 import { taskTags } from './date';
 import type {
@@ -141,6 +141,9 @@ class AppStore {
     html.classList.toggle('light', resolved === 'light');
     html.classList.toggle('dark', resolved === 'dark');
     html.dataset.reduceMotion = prefs.reduce_motion ? 'true' : 'false';
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', resolved === 'light' ? '#fafafb' : '#09090b');
+    syncMobileStatusBar(resolved).catch(() => {});
   }
 
   showToast(text: string, undoable = false, tone: 'default' | 'error' | 'success' = 'default') {

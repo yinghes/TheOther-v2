@@ -113,7 +113,7 @@
 </script>
 
 <aside
-  class="flex flex-col h-full shrink-0 border-r select-none transition-[width] duration-150"
+  class="hidden md:flex flex-col h-full shrink-0 border-r select-none transition-[width] duration-150"
   style="width: {collapsed ? '62px' : '228px'}; background: var(--bg-sidebar); border-color: var(--border-subtle);"
 >
   <!-- Top Brand + Collapse -->

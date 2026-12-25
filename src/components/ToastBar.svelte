@@ -5,7 +5,7 @@
 
 {#if app.toast}
   <div
-    class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 surface-popover px-3.5 py-2 flex items-center gap-3 text-[13px] anim-toast"
+    class="fixed bottom-18 md:bottom-5 left-1/2 -translate-x-1/2 z-50 surface-popover px-3.5 py-2 flex items-center gap-3 text-[13px] max-w-[92vw] anim-toast"
     style="
       border-color: {app.toast.tone === 'error'
         ? 'rgba(248, 113, 113, 0.4)'

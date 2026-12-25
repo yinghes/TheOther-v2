@@ -76,9 +76,9 @@
 
   async function startImportPicker() {
     try {
-      const path = await api.pickOpenJsonFile();
-      if (!path) return;
-      importPreview = await api.previewImportJson(path);
+      const preview = await api.pickAndPreviewImportJson();
+      if (!preview) return;
+      importPreview = preview;
     } catch (e) {
       app.showToast(String(e), false, 'error');
     }
@@ -102,11 +102,13 @@
 
 {#if prefs}
   <div class="h-full overflow-y-auto">
-    <div class="max-w-[820px] mx-auto px-6 py-6 space-y-6">
+    <div class="max-w-[820px] mx-auto px-4 py-4 md:px-6 md:py-6 space-y-5 md:space-y-6">
       <header>
-        <h1 class="text-[22px] font-semibold tracking-tight">设置与数据</h1>
+        <h1 class="text-[20px] md:text-[22px] font-semibold tracking-tight">设置与数据</h1>
         <p class="text-[12.5px] mt-0.5" style="color: var(--text-muted);">
-          外观偏好、桌面常驻、后台提醒以及兼容旧版存档的数据管理
+          {isTauri()
+            ? '外观偏好、桌面常驻、后台提醒以及兼容旧版存档的数据管理'
+            : '外观偏好、手机端通知提醒以及与电脑版完全兼容的 JSON 数据导入导出'}
         </p>
       </header>
 
@@ -151,7 +153,8 @@
         </label>
       </section>
 
-      <!-- 2. Desktop & Tray -->
+      <!-- 2. Desktop & Tray (Shown only on Windows Desktop Tauri app) -->
+      {#if isTauri()}
       <section class="surface-card p-5 space-y-4">
         <div class="flex items-center gap-2 text-[14px] font-semibold">
           <Keyboard class="w-4 h-4" style="color: var(--accent);" /> 桌面常驻与热键
@@ -212,6 +215,7 @@
           </div>
         </div>
       </section>
+      {/if}
 
       <!-- 3. Reminders & Focus -->
       <section class="surface-card p-5 space-y-4">
@@ -238,7 +242,11 @@
         <div class="flex items-center justify-between gap-4">
           <div>
             <div class="text-[13.5px] font-medium">每日习惯打卡提醒</div>
-            <div class="text-[12px]" style="color: var(--text-muted);">到点若仍有今日未完成习惯，弹出系统通知（最小化到托盘也有效）</div>
+            <div class="text-[12px]" style="color: var(--text-muted);">
+              {isTauri()
+                ? '到点若仍有今日未完成习惯，弹出系统通知（最小化到托盘也有效）'
+                : '到点弹出手机本地通知提醒今日打卡（锁屏后台也有效）'}
+            </div>
           </div>
           <div class="flex items-center gap-3 shrink-0">
             <input
@@ -270,16 +278,16 @@
           />
         </label>
 
-        <div class="flex items-center justify-between gap-4 pt-3 border-t" style="border-color: var(--border-subtle);">
-          <div class="flex items-center gap-2">
-            <Timer class="w-4 h-4" style="color: var(--text-muted);" />
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t" style="border-color: var(--border-subtle);">
+          <div class="flex items-center gap-2 min-w-0">
+            <Timer class="w-4 h-4 shrink-0" style="color: var(--text-muted);" />
             <div>
               <div class="text-[13.5px] font-medium">默认专注时长 & 完成提示音</div>
               <div class="text-[12px]" style="color: var(--text-muted);">一键专注默认分钟数，以及计时结束时播放柔和提示音</div>
             </div>
           </div>
-          <div class="flex items-center gap-3">
-            <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-3 shrink-0">
+            <div class="flex items-center gap-1.5 shrink-0">
               <input
                 type="number"
                 min="1"
@@ -288,16 +296,16 @@
                 onchange={(e) => app.updatePrefs({ focus_default_mins: Math.max(1, Math.min(180, Number(e.currentTarget.value) || 25)) })}
                 class="input-base w-16 h-8 px-2 text-center font-mono-num text-[13px]"
               />
-              <span class="text-[12px]" style="color: var(--text-muted);">分钟</span>
+              <span class="text-[12px] whitespace-nowrap" style="color: var(--text-muted);">分钟</span>
             </div>
-            <label class="flex items-center gap-1.5 text-[12.5px] cursor-pointer">
+            <label class="flex items-center gap-1.5 text-[12.5px] whitespace-nowrap shrink-0 cursor-pointer">
               <input
                 type="checkbox"
                 checked={prefs.focus_sound}
                 onchange={(e) => app.updatePrefs({ focus_sound: e.currentTarget.checked })}
                 class="w-4 h-4 accent-[var(--accent)] cursor-pointer"
               />
-              提示音
+              <span>提示音</span>
             </label>
           </div>
         </div>
@@ -309,22 +317,24 @@
           <div class="flex items-center gap-2 text-[14px] font-semibold">
             <Database class="w-4 h-4" style="color: var(--accent);" /> 数据存储与导入导出
           </div>
-          <div class="flex items-center gap-2">
-            <button
-              type="button"
-              class="btn-outline h-7.5 px-2.5 text-[12px] flex items-center gap-1.5 cursor-pointer"
-              onclick={() => api.openFolder('data')}
-            >
-              <FolderOpen class="w-3.5 h-3.5" /> 打开数据目录
-            </button>
-            <button
-              type="button"
-              class="btn-outline h-7.5 px-2.5 text-[12px] flex items-center gap-1.5 cursor-pointer"
-              onclick={() => api.openFolder('exports')}
-            >
-              <FolderOpen class="w-3.5 h-3.5" /> 打开导出目录
-            </button>
-          </div>
+          {#if isTauri()}
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                class="btn-outline h-7.5 px-2.5 text-[12px] flex items-center gap-1.5 cursor-pointer"
+                onclick={() => api.openFolder('data')}
+              >
+                <FolderOpen class="w-3.5 h-3.5" /> 打开数据目录
+              </button>
+              <button
+                type="button"
+                class="btn-outline h-7.5 px-2.5 text-[12px] flex items-center gap-1.5 cursor-pointer"
+                onclick={() => api.openFolder('exports')}
+              >
+                <FolderOpen class="w-3.5 h-3.5" /> 打开导出目录
+              </button>
+            </div>
+          {/if}
         </div>
 
         <div class="rounded-lg px-3 py-2 text-[12px] font-mono-num flex items-center justify-between" style="background: var(--bg-subtle); color: var(--text-secondary);">

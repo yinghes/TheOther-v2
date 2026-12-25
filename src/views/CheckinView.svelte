@@ -10,6 +10,7 @@
     GripVertical,
     MessageSquare,
     Minus,
+    MoreHorizontal,
     Plus,
     RotateCcw,
     Timer,
@@ -145,19 +146,19 @@
 </script>
 
 <div class="h-full overflow-y-auto">
-  <div class="max-w-[920px] mx-auto px-6 py-6 space-y-5">
+  <div class="max-w-[920px] mx-auto px-4 py-4 md:px-6 md:py-6 space-y-4 md:space-y-5">
     <!-- Unified Single-Row Header (No duplicate banners!) -->
-    <header class="flex items-center justify-between gap-4">
+    <header class="flex flex-wrap items-center justify-between gap-3">
       <div class="space-y-1">
-        <div class="flex items-baseline gap-3">
-          <h1 class="text-[22px] font-semibold tracking-tight">打卡</h1>
-          <span class="text-[13px]" style="color: var(--text-secondary);">
+        <div class="flex items-baseline gap-2.5">
+          <h1 class="text-[20px] md:text-[22px] font-semibold tracking-tight">打卡</h1>
+          <span class="text-[12.5px] md:text-[13px]" style="color: var(--text-secondary);">
             {formatMonthDayCN(today)} · {WEEKDAY_FULL[isoWeekday(today) - 1]}
           </span>
         </div>
         {#if scheduledToday.length > 0}
           <div class="flex items-center gap-3">
-            <div class="w-40 h-1.5 rounded-full overflow-hidden" style="background: var(--bg-active);">
+            <div class="w-32 md:w-40 h-1.5 rounded-full overflow-hidden" style="background: var(--bg-active);">
               <div
                 class="h-full rounded-full transition-[width] duration-300"
                 style="width: {progressPct}%; background: {doneTodayCount === scheduledToday.length ? 'var(--success)' : 'var(--accent)'};"
@@ -175,16 +176,17 @@
         {#if importableTasks.length > 0}
           <button
             type="button"
-            class="btn-outline h-8.5 px-3 text-[12.5px] flex items-center gap-1.5 cursor-pointer"
+            class="btn-outline h-8.5 px-2.5 md:px-3 text-[12px] md:text-[12.5px] flex items-center gap-1.5 cursor-pointer"
             onclick={() => (showImportPop = !showImportPop)}
           >
             <ArrowDownToLine class="w-3.5 h-3.5" />
-            <span>从待办导入 ({importableTasks.length})</span>
+            <span class="hidden sm:inline">从待办导入 ({importableTasks.length})</span>
+            <span class="sm:hidden">导入 ({importableTasks.length})</span>
           </button>
         {/if}
         <button
           type="button"
-          class="btn-primary h-8.5 px-3.5 text-[13px] flex items-center gap-1.5 cursor-pointer"
+          class="btn-primary h-8.5 px-3 md:px-3.5 text-[12.5px] md:text-[13px] flex items-center gap-1.5 cursor-pointer"
           onclick={() => (app.habitDrawer = { mode: 'new' })}
         >
           <Plus class="w-4 h-4" /> 新建习惯
@@ -273,9 +275,9 @@
         </button>
       </div>
     {:else}
-      <!-- Aligned Weekday Header Row for 7-day Strip -->
-      <div class="space-y-2">
-        <div class="flex items-center justify-end pr-[135px] gap-1.5 text-[11px] font-medium" style="color: var(--text-muted);">
+      <!-- Aligned Weekday Header Row for 7-day Strip (Desktop only; mobile renders inline labels inside each card) -->
+      <div class="space-y-2.5 md:space-y-2">
+        <div class="hidden md:flex items-center justify-end pr-[135px] gap-1.5 text-[11px] font-medium" style="color: var(--text-muted);">
           {#each weekDays as wd, idx}
             {@const isToday = toDateStr(wd) === todayKey}
             <div class="w-6 text-center" style={isToday ? 'color: var(--accent); font-weight: 600;' : ''}>
@@ -319,59 +321,102 @@
             }}
             oncontextmenu={(e) => handleHabitContextMenu(e, h)}
           >
-            <div class="flex items-center gap-3 px-3.5 py-3">
-              <!-- Drag handle -->
-              <div class="opacity-0 group-hover:opacity-60 hover:!opacity-100 cursor-grab shrink-0 -ml-1 transition-opacity" style="color: var(--text-muted);" title="拖动调整顺序">
-                <GripVertical class="w-4 h-4" />
+            <div class="flex flex-col md:flex-row md:items-center gap-2.5 md:gap-3 px-3.5 py-3">
+              <!-- Top row (on mobile): Drag handle + Habit Info + Mobile Check-in Button -->
+              <div class="flex items-center gap-2.5 md:gap-3 flex-1 min-w-0">
+                <!-- Drag handle (desktop) -->
+                <div class="hidden md:block opacity-0 group-hover:opacity-60 hover:!opacity-100 cursor-grab shrink-0 -ml-1 transition-opacity" style="color: var(--text-muted);" title="拖动调整顺序">
+                  <GripVertical class="w-4 h-4" />
+                </div>
+
+                <!-- Habit Info (Clickable to open drawer) -->
+                <button
+                  type="button"
+                  class="flex-1 min-w-0 text-left cursor-pointer space-y-1"
+                  onclick={() => (app.habitDrawer = { mode: 'edit', id: h.id })}
+                >
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="text-[14.5px] font-medium truncate" style="color: var(--text-primary);">
+                      {h.name}
+                    </span>
+                    {#if !scheduled}
+                      <span class="text-[10.5px] px-1.5 py-0.5 rounded shrink-0" style="background: var(--bg-subtle); color: var(--text-muted);">
+                        今日休息
+                      </span>
+                    {:else if skipped}
+                      <span class="text-[10.5px] px-1.5 py-0.5 rounded shrink-0" style="background: var(--warning-soft); color: var(--warning);">
+                        已请假
+                      </span>
+                    {/if}
+                  </div>
+
+                  <div class="flex items-center flex-wrap gap-x-2.5 gap-y-0.5 text-[12px]" style="color: var(--text-muted);">
+                    {#if streak > 0}
+                      <span class="inline-flex items-center gap-1 font-mono-num" style="color: {streak >= 7 ? 'var(--warning)' : 'var(--text-secondary)'};">
+                        <Flame class="w-3 h-3" /> 连续 {streak} 天
+                      </span>
+                    {:else}
+                      <span>尚未连击</span>
+                    {/if}
+                    <span class="font-mono-num" style="color: {weekHits >= weekDenom ? 'var(--success)' : 'var(--text-muted)'};">
+                      本周 {weekHits}/{weekDenom}
+                    </span>
+                    <span class="font-mono-num">累计 {h.marks.length} 天</span>
+                    {#if focusMins > 0}
+                      <span class="font-mono-num" style="color: var(--accent);">专注 {formatFocusHours(focusMins)}</span>
+                    {/if}
+                  </div>
+
+                  {#if todayNote}
+                    <div class="text-[12px] truncate pt-0.5" style="color: var(--text-secondary);">
+                      「{todayNote}」
+                    </div>
+                  {/if}
+                </button>
+
+                <!-- Mobile-only top-right primary check-in CTA -->
+                <div class="md:hidden shrink-0">
+                  {#if target > 1}
+                    <div class="flex items-center rounded-lg overflow-hidden border" style="border-color: {done ? 'rgba(52,211,153,0.4)' : 'var(--border-default)'}; background: {done ? 'var(--success-soft)' : 'var(--bg-subtle)'};">
+                      <button
+                        type="button"
+                        disabled={count <= 0}
+                        class="w-8 h-9 flex items-center justify-center disabled:opacity-30 cursor-pointer"
+                        onclick={() => app.stepHabitCount(h.id, todayKey, -1)}
+                      >
+                        <Minus class="w-3.5 h-3.5" />
+                      </button>
+                      <span class="px-1 min-w-[38px] text-center font-mono-num text-[12.5px] font-medium" style="color: {done ? 'var(--success)' : 'var(--text-primary)'};">
+                        {count}/{target}
+                      </span>
+                      <button
+                        type="button"
+                        class="w-8 h-9 flex items-center justify-center cursor-pointer"
+                        style="background: {isNext ? 'var(--accent)' : 'transparent'}; color: {isNext ? 'var(--on-accent)' : 'var(--text-primary)'};"
+                        onclick={() => app.stepHabitCount(h.id, todayKey, 1)}
+                      >
+                        <Plus class="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  {:else}
+                    <button
+                      type="button"
+                      class="w-[82px] h-9 rounded-lg text-[13px] font-medium flex items-center justify-center gap-1 transition-all cursor-pointer"
+                      style="
+                        background: {done ? 'var(--success-soft)' : isNext ? 'var(--accent)' : 'var(--bg-subtle)'};
+                        color: {done ? 'var(--success)' : isNext ? 'var(--on-accent)' : 'var(--text-primary)'};
+                        border: 1px solid {done ? 'rgba(52, 211, 153, 0.35)' : isNext ? 'transparent' : 'var(--border-default)'};
+                      "
+                      onclick={() => app.toggleHabitDay(h.id, todayKey)}
+                    >
+                      {#if done}<Check class="w-3.5 h-3.5" strokeWidth={2.5} /> 已打{:else}打卡{/if}
+                    </button>
+                  {/if}
+                </div>
               </div>
 
-              <!-- Habit Info (Clickable to open drawer) -->
-              <button
-                type="button"
-                class="flex-1 min-w-0 text-left cursor-pointer space-y-1"
-                onclick={() => (app.habitDrawer = { mode: 'edit', id: h.id })}
-              >
-                <div class="flex items-center gap-2 min-w-0">
-                  <span class="text-[14.5px] font-medium truncate" style="color: var(--text-primary);">
-                    {h.name}
-                  </span>
-                  {#if !scheduled}
-                    <span class="text-[10.5px] px-1.5 py-0.5 rounded" style="background: var(--bg-subtle); color: var(--text-muted);">
-                      今日休息
-                    </span>
-                  {:else if skipped}
-                    <span class="text-[10.5px] px-1.5 py-0.5 rounded" style="background: var(--warning-soft); color: var(--warning);">
-                      已请假
-                    </span>
-                  {/if}
-                </div>
-
-                <div class="flex items-center flex-wrap gap-x-3 gap-y-0.5 text-[12px]" style="color: var(--text-muted);">
-                  {#if streak > 0}
-                    <span class="inline-flex items-center gap-1 font-mono-num" style="color: {streak >= 7 ? 'var(--warning)' : 'var(--text-secondary)'};">
-                      <Flame class="w-3 h-3" /> 连续 {streak} 天
-                    </span>
-                  {:else}
-                    <span>尚未连击</span>
-                  {/if}
-                  <span class="font-mono-num" style="color: {weekHits >= weekDenom ? 'var(--success)' : 'var(--text-muted)'};">
-                    本周 {weekHits}/{weekDenom}
-                  </span>
-                  <span class="font-mono-num">累计 {h.marks.length} 天</span>
-                  {#if focusMins > 0}
-                    <span class="font-mono-num" style="color: var(--accent);">专注 {formatFocusHours(focusMins)}</span>
-                  {/if}
-                </div>
-
-                {#if todayNote}
-                  <div class="text-[12px] truncate pt-0.5" style="color: var(--text-secondary);">
-                    「{todayNote}」
-                  </div>
-                {/if}
-              </button>
-
-              <!-- Hover Quick Actions (ONLY rendered/interactive when hovered or active — zero ghost hitboxes!) -->
-              <div class="hidden group-hover:flex items-center gap-0.5 shrink-0">
+              <!-- Desktop Hover Quick Actions -->
+              <div class="hidden md:group-hover:flex items-center gap-0.5 shrink-0">
                 <button
                   type="button"
                   class="btn-ghost w-7.5 h-7.5 flex items-center justify-center cursor-pointer"
@@ -414,43 +459,71 @@
                 </button>
               </div>
 
-              <!-- 7-Day Interactive Strip -->
-              <div class="flex items-center gap-1.5 shrink-0">
-                {#each weekDays as wd}
-                  {@const key = toDateStr(wd)}
-                  {@const isFuture = key > todayKey}
-                  {@const hit = habitHit(h, key)}
-                  {@const daySkip = habitIsSkipped(h, key)}
-                  {@const isToday = key === todayKey}
-                  {@const dayCnt = habitCountOn(h, key)}
+              <!-- 7-Day Interactive Strip + Mobile Action Icons -->
+              <div class="flex items-center justify-between md:justify-end gap-2 pt-2 md:pt-0 border-t md:border-t-0 shrink-0" style="border-color: var(--border-subtle);">
+                <div class="flex items-center gap-1.5">
+                  {#each weekDays as wd, wIdx}
+                    {@const key = toDateStr(wd)}
+                    {@const isFuture = key > todayKey}
+                    {@const hit = habitHit(h, key)}
+                    {@const daySkip = habitIsSkipped(h, key)}
+                    {@const isToday = key === todayKey}
+                    {@const dayCnt = habitCountOn(h, key)}
+                    <div class="flex flex-col items-center gap-0.5">
+                      <span class="md:hidden text-[9.5px]" style="color: {isToday ? 'var(--accent)' : 'var(--text-muted)'};">
+                        {WEEKDAY_CN[wIdx]}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isFuture}
+                        class="w-7 h-7 md:w-6 md:h-6 rounded-md flex items-center justify-center text-[10px] font-mono-num transition-all cursor-pointer disabled:opacity-25 disabled:cursor-default"
+                        style="
+                          background: {hit ? (isToday ? 'var(--success)' : 'var(--accent)') : daySkip ? 'var(--warning-soft)' : 'var(--bg-subtle)'};
+                          color: {hit ? '#fff' : daySkip ? 'var(--warning)' : 'var(--text-muted)'};
+                          outline: {isToday && !hit ? '1.5px solid var(--accent)' : 'none'};
+                          outline-offset: -1px;
+                        "
+                        title="{key}{hit ? ` · 已完成 (${dayCnt}/${target})` : daySkip ? ' · 休息日' : isFuture ? ' · 未来' : ' · 点击补打卡'}"
+                        onclick={() => {
+                          if (!isFuture) app.toggleHabitDay(h.id, key);
+                        }}
+                      >
+                        {#if hit}
+                          <Check class="w-3 h-3" strokeWidth={2.7} />
+                        {:else if daySkip}
+                          ·
+                        {:else if dayCnt > 0 && target > 1}
+                          {dayCnt}
+                        {/if}
+                      </button>
+                    </div>
+                  {/each}
+                </div>
+
+                <!-- Mobile visible touch actions (no hover dependency!) -->
+                <div class="flex md:hidden items-center gap-0.5 pt-3">
                   <button
                     type="button"
-                    disabled={isFuture}
-                    class="w-6 h-6 rounded-md flex items-center justify-center text-[10px] font-mono-num transition-all cursor-pointer disabled:opacity-25 disabled:cursor-default"
-                    style="
-                      background: {hit ? (isToday ? 'var(--success)' : 'var(--accent)') : daySkip ? 'var(--warning-soft)' : 'var(--bg-subtle)'};
-                      color: {hit ? '#fff' : daySkip ? 'var(--warning)' : 'var(--text-muted)'};
-                      outline: {isToday && !hit ? '1.5px solid var(--accent)' : 'none'};
-                      outline-offset: -1px;
-                    "
-                    title="{key}{hit ? ` · 已完成 (${dayCnt}/${target})` : daySkip ? ' · 休息日' : isFuture ? ' · 未来' : ' · 点击补打卡'}"
-                    onclick={() => {
-                      if (!isFuture) app.toggleHabitDay(h.id, key);
-                    }}
+                    class="btn-ghost w-7.5 h-7.5 flex items-center justify-center cursor-pointer"
+                    aria-label="今日微备注"
+                    style={todayNote ? 'color: var(--accent);' : ''}
+                    onclick={() => startEditNote(h)}
                   >
-                    {#if hit}
-                      <Check class="w-3 h-3" strokeWidth={2.7} />
-                    {:else if daySkip}
-                      ·
-                    {:else if dayCnt > 0 && target > 1}
-                      {dayCnt}
-                    {/if}
+                    <MessageSquare class="w-3.5 h-3.5" />
                   </button>
-                {/each}
+                  <button
+                    type="button"
+                    class="btn-ghost w-7.5 h-7.5 flex items-center justify-center cursor-pointer"
+                    aria-label="更多操作"
+                    onclick={(e) => handleHabitContextMenu(e, h)}
+                  >
+                    <MoreHorizontal class="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
-              <!-- Right Check-in / Counter Control (Fixed width 108px so all rows align cleanly!) -->
-              <div class="w-[108px] flex items-center justify-end shrink-0">
+              <!-- Desktop Right Check-in / Counter Control (Fixed width 108px so all rows align cleanly!) -->
+              <div class="hidden md:flex w-[108px] items-center justify-end shrink-0">
                 {#if target > 1}
                   <div class="flex items-center rounded-lg overflow-hidden border" style="border-color: {done ? 'rgba(52,211,153,0.4)' : 'var(--border-default)'}; background: {done ? 'var(--success-soft)' : 'var(--bg-subtle)'};">
                     <button
@@ -526,10 +599,10 @@
           <span class="text-[12.5px] font-medium" style="color: var(--text-secondary);">近 30 天节律</span>
           <span class="text-[11.5px]" style="color: var(--text-muted);">最右一格为今天 · 悬停看详情</span>
         </div>
-        <div class="space-y-2">
+        <div class="space-y-2.5 overflow-x-auto no-scrollbar">
           {#each activeHabits as h (h.id)}
-            <div class="flex items-center justify-between gap-4">
-              <span class="text-[12.5px] truncate w-36 shrink-0" style="color: var(--text-secondary);">{h.name}</span>
+            <div class="flex items-center justify-between gap-3 min-w-[540px]">
+              <span class="text-[12.5px] truncate w-28 md:w-36 shrink-0" style="color: var(--text-secondary);">{h.name}</span>
               <div class="flex items-center gap-1 flex-1 justify-end">
                 {#each recent30 as d}
                   {@const key = toDateStr(d)}

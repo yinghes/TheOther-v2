@@ -22,6 +22,7 @@
 
 ## 运行与开发
 
+### Windows 桌面版
 - 直接双击项目根目录的 `TheOther.exe` 即可运行（无需安装，依托 Windows 自带 WebView2）。
 - 本地开发：
   ```bash
@@ -31,4 +32,15 @@
 - 正式打包：
   ```bash
   npx tauri build --no-bundle
+  ```
+
+### Android 手机版
+- 直接将项目根目录的 `TheOther-Android.apk` 传到安卓手机（支持 Android 6.0 ~ Android 15，API 23~35）点击安装即可。
+- 手机版与电脑版共用同一套 Schema 5 JSON 数据格式：在任意一端的「设置与数据」导出 JSON 备份，传到另一端选择「合并导入」或「覆盖导入」即可无缝互通。
+- 重新编译 APK：
+  ```bash
+  npm run build
+  npx cap sync android
+  cd android
+  .\gradlew.bat assembleRelease
   ```

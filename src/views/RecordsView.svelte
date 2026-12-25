@@ -161,7 +161,7 @@
 </script>
 
 <div class="h-full overflow-y-auto">
-  <div class="max-w-[960px] mx-auto px-6 py-6 space-y-6">
+  <div class="max-w-[960px] mx-auto px-4 py-4 md:px-6 md:py-6 space-y-5 md:space-y-6">
     <!-- Header (consistent across views — includes New Habit CTA!) -->
     <header class="flex items-center justify-between">
       <div>

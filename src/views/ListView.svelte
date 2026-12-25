@@ -7,6 +7,7 @@
     Clock,
     Flag,
     GripVertical,
+    MoreHorizontal,
     Plus,
     Repeat,
     Search,
@@ -207,24 +208,24 @@
 </script>
 
 <div class="h-full overflow-y-auto">
-  <div class="max-w-[920px] mx-auto px-6 py-6 space-y-4">
+  <div class="max-w-[920px] mx-auto px-4 py-4 md:px-6 md:py-6 space-y-3.5 md:space-y-4">
     <!-- Clean Single-Row Header -->
-    <header class="flex items-center justify-between gap-4">
-      <div class="flex items-center gap-2.5 min-w-0">
+    <header class="flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2 min-w-0">
         {#if currentProject?.color}
           <span class="w-3 h-3 rounded-full shrink-0" style="background: {currentProject.color};"></span>
         {/if}
-        <h1 class="text-[22px] font-semibold tracking-tight truncate">
+        <h1 class="text-[20px] md:text-[22px] font-semibold tracking-tight truncate">
           {currentProject ? currentProject.name : '清单'}
         </h1>
-        <span class="text-[12.5px] font-mono-num px-2 py-0.5 rounded-md" style="background: var(--bg-subtle); color: var(--text-muted);">
+        <span class="text-[12px] font-mono-num px-2 py-0.5 rounded-md shrink-0" style="background: var(--bg-subtle); color: var(--text-muted);">
           {filteredTasks.length}
         </span>
       </div>
 
       <div class="flex items-center gap-2">
-        <!-- Live Search (supports Pinyin!) -->
-        <div class="relative w-52">
+        <!-- Live Search (Desktop inline; mobile uses top search/command icon) -->
+        <div class="hidden sm:block relative w-48 md:w-52">
           <Search class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" style="color: var(--text-muted);" />
           <input
             type="text"
@@ -246,7 +247,7 @@
 
         <button
           type="button"
-          class="btn-primary h-8.5 px-3.5 text-[13px] flex items-center gap-1.5 cursor-pointer shrink-0"
+          class="btn-primary h-8.5 px-3 md:px-3.5 text-[12.5px] md:text-[13px] flex items-center gap-1.5 cursor-pointer shrink-0"
           onclick={() =>
             (app.taskDrawer = {
               mode: 'new',
@@ -478,17 +479,17 @@
                   }}
                   oncontextmenu={(e) => openTaskContextMenu(e, t)}
                 >
-                  <!-- Drag Handle (visible on row hover in manual sort) -->
+                  <!-- Drag Handle (visible on row hover in desktop manual sort) -->
                   {#if sortBy === 'manual'}
-                    <div class="opacity-0 group-hover:opacity-60 hover:!opacity-100 cursor-grab shrink-0 -ml-1 transition-opacity" style="color: var(--text-muted);" title="拖动排序">
+                    <div class="hidden md:block opacity-0 group-hover:opacity-60 hover:!opacity-100 cursor-grab shrink-0 -ml-1 transition-opacity" style="color: var(--text-muted);" title="拖动排序">
                       <GripVertical class="w-4 h-4" />
                     </div>
                   {/if}
 
-                  <!-- Crisp Checkbox -->
+                  <!-- Crisp Touch-Friendly Checkbox -->
                   <button
                     type="button"
-                    class="w-[18px] h-[18px] rounded-[5px] flex items-center justify-center shrink-0 transition-all cursor-pointer"
+                    class="w-5 h-5 md:w-[18px] md:h-[18px] rounded-[5px] flex items-center justify-center shrink-0 transition-all cursor-pointer"
                     style="
                       background: {t.done ? 'var(--accent)' : 'transparent'};
                       border: 1.5px solid {t.done ? 'var(--accent)' : prio === '高' ? 'var(--danger)' : prio === '中' ? 'var(--warning)' : 'var(--border-strong)'};
@@ -569,7 +570,7 @@
                       </span>
                     {/if}
 
-                    <div class="hidden group-hover:flex items-center gap-0.5">
+                    <div class="hidden md:group-hover:flex items-center gap-0.5">
                       {#if !t.done}
                         <button
                           type="button"
@@ -597,6 +598,16 @@
                         <Trash2 class="w-3.5 h-3.5" />
                       </button>
                     </div>
+
+                    <!-- Mobile touch menu button (no hover/right-click needed!) -->
+                    <button
+                      type="button"
+                      class="md:hidden btn-ghost w-7 h-7 flex items-center justify-center cursor-pointer"
+                      aria-label="更多操作"
+                      onclick={(e) => openTaskContextMenu(e, t)}
+                    >
+                      <MoreHorizontal class="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
               {/each}

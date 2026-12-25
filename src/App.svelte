@@ -2,8 +2,10 @@
   import { onMount } from 'svelte';
   import { AlertTriangle, Coffee, CheckCircle2, X } from '@lucide/svelte';
   import { app } from './lib/store.svelte';
-  import { api } from './lib/api';
+  import { api, isCapacitorNative } from './lib/api';
   import Sidebar from './components/Sidebar.svelte';
+  import MobileTopBar from './components/MobileTopBar.svelte';
+  import MobileBottomBar from './components/MobileBottomBar.svelte';
   import CommandPalette from './components/CommandPalette.svelte';
   import FocusPopover from './components/FocusPopover.svelte';
   import TaskDrawer from './components/TaskDrawer.svelte';
@@ -102,9 +104,32 @@
     };
 
     window.addEventListener('keydown', onKeydown);
+
+    // Handle Android hardware Back button gracefully
+    let removeBackListener: (() => void) | null = null;
+    if (isCapacitorNative()) {
+      import('@capacitor/app')
+        .then(({ App }) =>
+          App.addListener('backButton', ({ canGoBack }) => {
+            if (app.closeAllOverlays()) return;
+            if (app.page !== 'checkin') {
+              app.setPage('checkin');
+              return;
+            }
+            if (canGoBack) window.history.back();
+            else App.exitApp();
+          })
+        )
+        .then((handle) => {
+          removeBackListener = () => handle.remove();
+        })
+        .catch(() => {});
+    }
+
     return () => {
       window.removeEventListener('keydown', onKeydown);
       mq.removeEventListener('change', onMq);
+      removeBackListener?.();
     };
   });
 
@@ -132,6 +157,7 @@
     <Sidebar />
 
     <main class="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative">
+      <MobileTopBar />
       <!-- Data safety banner (Restored / Corrupt / Newer) -->
       {#if loadBanner}
         <div
@@ -225,6 +251,8 @@
           <SettingsView />
         {/if}
       </div>
+
+      <MobileBottomBar />
     </main>
 
     <!-- Overlays -->

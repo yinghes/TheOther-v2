@@ -44,6 +44,8 @@
   let dayDetailKey = $state<string | null>(null);
   let quickDayKey = $state<string | null>(null);
   let quickDayTitle = $state('');
+  let mobileSelectedDay = $state<string>(todayDate() ? toDateStr(todayDate()) : '');
+  let mobileUnscheduledOpen = $state(false);
 
   // Restore saved month once on mount if present
   $effect(() => {
@@ -76,6 +78,7 @@
     viewYear = t.getFullYear();
     viewMonth = t.getMonth();
     weekAnchor = t;
+    mobileSelectedDay = toDateStr(t);
     app.updatePrefs({ calendar_month: '' });
   }
 
@@ -232,15 +235,15 @@
 
 <div class="h-full flex flex-col overflow-hidden">
   <!-- Single Clean Header -->
-  <header class="px-6 pt-5 pb-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
-    <div class="flex items-center gap-3">
-      <h1 class="text-[22px] font-semibold tracking-tight">日历</h1>
+  <header class="px-4 md:px-6 pt-4 md:pt-5 pb-3 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+    <div class="flex items-center gap-2 md:gap-3">
+      <h1 class="text-[20px] md:text-[22px] font-semibold tracking-tight">日历</h1>
 
-      <div class="flex items-center gap-1 ml-1">
+      <div class="flex items-center gap-1 ml-0.5">
         <button type="button" class="btn-outline w-7.5 h-7.5 flex items-center justify-center cursor-pointer" title="上一周期 (←)" onclick={() => shiftPeriod(-1)}>
           <ChevronLeft class="w-4 h-4" />
         </button>
-        <button type="button" class="btn-outline h-7.5 px-2.5 text-[12.5px] cursor-pointer" title="回到今天 (T)" onclick={jumpToday}>
+        <button type="button" class="btn-outline h-7.5 px-2.5 text-[12px] md:text-[12.5px] cursor-pointer" title="回到今天 (T)" onclick={jumpToday}>
           今天
         </button>
         <button type="button" class="btn-outline w-7.5 h-7.5 flex items-center justify-center cursor-pointer" title="下一周期 (→)" onclick={() => shiftPeriod(1)}>
@@ -248,12 +251,12 @@
         </button>
       </div>
 
-      <span class="text-[15px] font-semibold font-mono-num ml-1">{periodTitle}</span>
+      <span class="text-[14px] md:text-[15px] font-semibold font-mono-num">{periodTitle}</span>
     </div>
 
-    <div class="flex items-center gap-2">
-      <!-- Search -->
-      <div class="relative w-44">
+    <div class="flex items-center gap-1.5 md:gap-2">
+      <!-- Desktop Search -->
+      <div class="hidden md:block relative w-44">
         <Search class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" style="color: var(--text-muted);" />
         <input
           type="text"
@@ -268,8 +271,8 @@
         {/if}
       </div>
 
-      <!-- Month / Week Segmented Switch -->
-      <div class="flex p-0.5 rounded-lg" style="background: var(--bg-subtle); border: 1px solid var(--border-subtle);">
+      <!-- Month / Week Segmented Switch (Desktop) -->
+      <div class="hidden md:flex p-0.5 rounded-lg" style="background: var(--bg-subtle); border: 1px solid var(--border-subtle);">
         <button
           type="button"
           class="h-7 px-2.5 rounded-md text-[12px] font-medium cursor-pointer"
@@ -291,7 +294,7 @@
       <!-- Habit Overlay Toggle -->
       <button
         type="button"
-        class="h-8 px-2.5 rounded-lg text-[12px] cursor-pointer transition-colors"
+        class="hidden sm:inline-flex items-center h-8 px-2.5 rounded-lg text-[12px] cursor-pointer transition-colors"
         style="
           background: {showHabits ? 'var(--accent-soft)' : 'var(--bg-subtle)'};
           color: {showHabits ? 'var(--accent)' : 'var(--text-secondary)'};
@@ -302,10 +305,10 @@
         习惯标记
       </button>
 
-      <!-- Unscheduled Sidebar Toggle -->
+      <!-- Desktop Unscheduled Toggle -->
       <button
         type="button"
-        class="btn-outline h-8 px-2.5 text-[12px] flex items-center gap-1.5 cursor-pointer"
+        class="hidden md:flex btn-outline h-8 px-2.5 text-[12px] items-center gap-1.5 cursor-pointer"
         title="展开/收起待安排侧栏"
         onclick={() => (showUnscheduled = !showUnscheduled)}
       >
@@ -313,18 +316,145 @@
         <span>待安排 ({unscheduledTasks.length})</span>
       </button>
 
+      <!-- Mobile Unscheduled Sheet Button -->
+      <button
+        type="button"
+        class="md:hidden btn-outline h-8 px-2.5 text-[12px] flex items-center gap-1 cursor-pointer"
+        onclick={() => (mobileUnscheduledOpen = true)}
+      >
+        <span>待安排 ({unscheduledTasks.length})</span>
+      </button>
+
       <button
         type="button"
         class="btn-primary h-8 px-3 text-[12.5px] flex items-center gap-1 cursor-pointer"
-        onclick={() => (app.taskDrawer = { mode: 'new', presetDate: todayKey })}
+        onclick={() => (app.taskDrawer = { mode: 'new', presetDate: mobileSelectedDay || todayKey })}
       >
         <Plus class="w-3.5 h-3.5" /> 新建
       </button>
     </div>
   </header>
 
-  <!-- Main Calendar + Scrollable Unscheduled Sidebar -->
-  <div class="flex-1 flex overflow-hidden px-6 pb-5 gap-4">
+  <!-- Mobile Compact Month Grid + Selected Day Agenda (< 768px) -->
+  <div class="md:hidden flex-1 overflow-y-auto px-4 pb-5 space-y-3.5">
+    <div class="surface-card p-3 space-y-2">
+      <div class="grid grid-cols-7 text-center text-[11px] font-medium" style="color: var(--text-muted);">
+        {#each WEEKDAY_CN as wd, i}
+          <div style={i >= 5 ? 'color: var(--accent);' : ''}>{wd}</div>
+        {/each}
+      </div>
+      <div class="grid grid-cols-7 gap-y-1">
+        {#each monthWeeks as week}
+          {#each week.days as cell (cell.key)}
+            {@const selected = mobileSelectedDay === cell.key}
+            {@const dayTasks = tasksOnDay(cell.key)}
+            {@const hHits = showHabits ? habitHitCountOn(cell.key) : 0}
+            <button
+              type="button"
+              class="h-11 rounded-lg flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors"
+              style="
+                background: {selected ? 'var(--accent)' : cell.isToday ? 'var(--accent-soft)' : 'transparent'};
+                color: {selected ? 'var(--on-accent)' : cell.inMonth ? 'var(--text-primary)' : 'var(--text-muted)'};
+                opacity: {!cell.inMonth && !selected ? 0.38 : 1};
+              "
+              onclick={() => (mobileSelectedDay = cell.key)}
+            >
+              <span class="text-[13px] font-mono-num font-medium leading-none">{cell.day}</span>
+              <div class="flex items-center gap-0.5 h-1.5">
+                {#if dayTasks.length > 0}
+                  <span class="w-1.5 h-1.5 rounded-full" style="background: {selected ? '#fff' : 'var(--accent)'};"></span>
+                {/if}
+                {#if hHits > 0}
+                  <span class="w-1.5 h-1.5 rounded-full" style="background: {selected ? 'rgba(255,255,255,0.75)' : 'var(--success)'};"></span>
+                {/if}
+              </div>
+            </button>
+          {/each}
+        {/each}
+      </div>
+    </div>
+
+    <!-- Selected Day Agenda -->
+    <div class="surface-card p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <span class="text-[14px] font-semibold font-mono-num">
+          {mobileSelectedDay} {mobileSelectedDay === todayKey ? '· 今天' : ''}
+        </span>
+        <button
+          type="button"
+          class="btn-outline h-7.5 px-2.5 text-[12px] flex items-center gap-1 cursor-pointer"
+          onclick={() => {
+            quickDayKey = mobileSelectedDay;
+            quickDayTitle = '';
+          }}
+        >
+          <Plus class="w-3.5 h-3.5" /> 在该日添加
+        </button>
+      </div>
+
+      {#if tasksOnDay(mobileSelectedDay).length === 0}
+        <div class="py-4 text-center text-[12.5px]" style="color: var(--text-muted);">当日暂无日程任务</div>
+      {:else}
+        <div class="space-y-1.5">
+          {#each tasksOnDay(mobileSelectedDay) as t (t.id)}
+            {@const prio = taskPriority(t)}
+            <div class="flex items-center gap-2.5 p-2.5 rounded-lg" style="background: var(--bg-subtle); opacity: {t.done ? 0.58 : 1};">
+              <button
+                type="button"
+                class="w-5 h-5 rounded-[5px] flex items-center justify-center shrink-0 cursor-pointer"
+                style="
+                  background: {t.done ? 'var(--accent)' : 'transparent'};
+                  border: 1.5px solid {t.done ? 'var(--accent)' : prio === '高' ? 'var(--danger)' : 'var(--border-strong)'};
+                  color: var(--on-accent);
+                "
+                onclick={() => app.toggleTask(t.id)}
+              >
+                {#if t.done}<Check class="w-3 h-3" strokeWidth={2.8} />{/if}
+              </button>
+              <button
+                type="button"
+                class="flex-1 min-w-0 text-left text-[13.5px] cursor-pointer"
+                style="text-decoration: {t.done ? 'line-through' : 'none'};"
+                onclick={() => (app.taskDrawer = { mode: 'edit', id: t.id })}
+              >
+                <div class="truncate font-medium">{t.title}</div>
+                {#if t.due_time}
+                  <div class="text-[11px] font-mono-num" style="color: var(--accent);">{t.due_time}</div>
+                {/if}
+              </button>
+            </div>
+          {/each}
+        </div>
+      {/if}
+
+      {#if showHabits && activeHabits.length > 0 && mobileSelectedDay <= todayKey}
+        <div class="pt-3 border-t space-y-2" style="border-color: var(--border-subtle);">
+          <div class="text-[11.5px] font-medium" style="color: var(--text-muted);">当日习惯打卡</div>
+          <div class="flex flex-wrap gap-1.5">
+            {#each activeHabits as h (h.id)}
+              {@const hit = habitHit(h, mobileSelectedDay)}
+              <button
+                type="button"
+                class="h-8 px-2.5 rounded-lg text-[12px] flex items-center gap-1.5 cursor-pointer"
+                style="
+                  background: {hit ? 'var(--success-soft)' : 'var(--bg-subtle)'};
+                  color: {hit ? 'var(--success)' : 'var(--text-secondary)'};
+                  border: 1px solid {hit ? 'rgba(52,211,153,0.3)' : 'var(--border-subtle)'};
+                "
+                onclick={() => app.toggleHabitDay(h.id, mobileSelectedDay)}
+              >
+                {#if hit}<Check class="w-3.5 h-3.5" />{/if}
+                <span>{h.name}</span>
+              </button>
+            {/each}
+          </div>
+        </div>
+      {/if}
+    </div>
+  </div>
+
+  <!-- Desktop Main Calendar + Scrollable Unscheduled Sidebar -->
+  <div class="hidden md:flex flex-1 overflow-hidden px-6 pb-5 gap-4">
     <!-- Calendar Canvas -->
     <div class="flex-1 flex flex-col min-w-0 surface-card overflow-hidden">
       {#if !weekView}
@@ -643,6 +773,55 @@
         <button type="button" class="btn-primary h-8 px-3.5 text-[12.5px] cursor-pointer" disabled={!quickDayTitle.trim()} onclick={submitQuickDayTask}>
           创建
         </button>
+      </div>
+    </div>
+  </div>
+{/if}
+
+<!-- Mobile Unscheduled Bottom Sheet -->
+{#if mobileUnscheduledOpen}
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div
+    class="fixed inset-0 z-50 flex items-end md:hidden anim-fade"
+    style="background: rgba(0, 0, 0, 0.5);"
+    onclick={() => (mobileUnscheduledOpen = false)}
+  >
+    <div
+      class="w-full rounded-t-2xl border-t p-4 space-y-3 max-h-[70dvh] flex flex-col safe-bottom anim-sheet"
+      style="background: var(--bg-elevated); border-color: var(--border-default);"
+      onclick={(e) => e.stopPropagation()}
+    >
+      <div class="w-10 h-1 rounded-full mx-auto shrink-0" style="background: var(--border-strong);"></div>
+      <div class="flex items-center justify-between shrink-0">
+        <span class="text-[14px] font-semibold">待安排任务 ({unscheduledTasks.length})</span>
+        <button type="button" class="btn-ghost w-7 h-7 flex items-center justify-center cursor-pointer" onclick={() => (mobileUnscheduledOpen = false)}>
+          <X class="w-4 h-4" />
+        </button>
+      </div>
+      <div class="text-[12px] shrink-0" style="color: var(--text-muted);">
+        点击「排期」可将任务直接安排到当前选中日期（{mobileSelectedDay}）
+      </div>
+      <div class="flex-1 overflow-y-auto space-y-2">
+        {#if unscheduledTasks.length === 0}
+          <div class="py-8 text-center text-[13px]" style="color: var(--text-muted);">暂无待安排任务</div>
+        {:else}
+          {#each unscheduledTasks as t (t.id)}
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl" style="background: var(--bg-subtle);">
+              <span class="text-[13.5px] truncate flex-1">{t.title}</span>
+              <button
+                type="button"
+                class="btn-primary h-7.5 px-2.5 text-[12px] shrink-0 cursor-pointer"
+                onclick={async () => {
+                  await app.rescheduleTask(t.id, mobileSelectedDay);
+                  app.showToast(`已排期到 ${mobileSelectedDay}`, true);
+                }}
+              >
+                排到该日
+              </button>
+            </div>
+          {/each}
+        {/if}
       </div>
     </div>
   </div>

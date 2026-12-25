@@ -86,15 +86,16 @@
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
-    class="fixed inset-0 z-40 flex justify-end anim-fade"
-    style="background: rgba(0, 0, 0, 0.42); backdrop-filter: blur(2px);"
+    class="fixed inset-0 z-40 flex items-end md:items-stretch justify-end anim-fade"
+    style="background: rgba(0, 0, 0, 0.48); backdrop-filter: blur(2px);"
     onclick={() => (app.habitDrawer = null)}
   >
     <div
-      class="w-full max-w-[420px] h-full flex flex-col border-l anim-drawer"
+      class="w-full md:max-w-[420px] h-[90dvh] md:h-full rounded-t-2xl md:rounded-none flex flex-col border-t md:border-t-0 md:border-l anim-sheet md:anim-drawer safe-bottom"
       style="background: var(--bg-elevated); border-color: var(--border-default); box-shadow: var(--shadow-lg);"
       onclick={(e) => e.stopPropagation()}
     >
+      <div class="md:hidden w-10 h-1 rounded-full mx-auto mt-2.5 shrink-0" style="background: var(--border-strong);"></div>
       <!-- Top bar -->
       <div class="flex items-center justify-between px-5 h-13 border-b shrink-0" style="border-color: var(--border-subtle);">
         <span class="text-[13px] font-semibold">

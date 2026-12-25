@@ -67,8 +67,7 @@
   <div class="fixed inset-0 z-40" onclick={() => (app.focusPopoverOpen = false)}></div>
 
   <div
-    class="fixed bottom-14 left-3 z-50 w-[336px] surface-popover p-4 space-y-3.5 anim-pop"
-    style="left: {app.prefs?.sidebar_collapsed ? '70px' : '16px'};"
+    class="fixed inset-x-3 bottom-16 md:inset-x-auto md:bottom-14 z-50 md:w-[336px] surface-popover p-4 space-y-3.5 anim-pop safe-bottom {app.prefs?.sidebar_collapsed ? 'md:left-[70px]' : 'md:left-4'}"
   >
     <!-- Header -->
     <div class="flex items-center justify-between">

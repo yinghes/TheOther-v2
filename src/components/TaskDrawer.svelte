@@ -204,8 +204,8 @@
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
-    class="fixed inset-0 z-40 flex justify-end anim-fade"
-    style="background: rgba(0, 0, 0, 0.42); backdrop-filter: blur(2px);"
+    class="fixed inset-0 z-40 flex items-end md:items-stretch justify-end anim-fade"
+    style="background: rgba(0, 0, 0, 0.48); backdrop-filter: blur(2px);"
     onclick={() => {
       if (calOpen) calOpen = false;
       else app.taskDrawer = null;
@@ -213,13 +213,14 @@
     onkeydown={handleKeydown}
   >
     <div
-      class="w-full max-w-[448px] h-full flex flex-col border-l anim-drawer"
+      class="w-full md:max-w-[448px] h-[92dvh] md:h-full rounded-t-2xl md:rounded-none flex flex-col border-t md:border-t-0 md:border-l anim-sheet md:anim-drawer safe-bottom"
       style="background: var(--bg-elevated); border-color: var(--border-default); box-shadow: var(--shadow-lg);"
       onclick={(e) => {
         e.stopPropagation();
         if (calOpen) calOpen = false;
       }}
     >
+      <div class="md:hidden w-10 h-1 rounded-full mx-auto mt-2.5 shrink-0" style="background: var(--border-strong);"></div>
       <!-- Top Bar -->
       <div class="flex items-center justify-between px-5 h-13 border-b shrink-0" style="border-color: var(--border-subtle);">
         <div class="flex items-center gap-2">
@@ -309,18 +310,20 @@
           </div>
 
           {#if calOpen}
-            <div class="absolute left-0 top-[68px] z-50">
-              <MiniCalendar
-                {start}
-                {due}
-                {dueTime}
-                onChange={(val) => {
-                  start = val.start;
-                  due = val.due;
-                  dueTime = val.dueTime;
-                }}
-                onClose={() => (calOpen = false)}
-              />
+            <div class="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-0 md:block md:static">
+              <div class="md:absolute md:left-0 md:top-[68px] z-50">
+                <MiniCalendar
+                  {start}
+                  {due}
+                  {dueTime}
+                  onChange={(val) => {
+                    start = val.start;
+                    due = val.due;
+                    dueTime = val.dueTime;
+                  }}
+                  onClose={() => (calOpen = false)}
+                />
+              </div>
             </div>
           {/if}
         </div>

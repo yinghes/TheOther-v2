@@ -1,0 +1,48 @@
+// Top-level build file where you can add configuration options common to all sub-projects/modules.
+
+buildscript {
+    repositories {
+        maven { url 'https://maven.aliyun.com/repository/google' }
+        maven { url 'https://maven.aliyun.com/repository/public' }
+        maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.7.2'
+        classpath 'com.google.gms:google-services:4.4.2'
+    }
+}
+
+apply from: "variables.gradle"
+
+allprojects {
+    repositories {
+        maven { url 'https://maven.aliyun.com/repository/google' }
+        maven { url 'https://maven.aliyun.com/repository/public' }
+        google()
+        mavenCentral()
+    }
+}
+
+subprojects {
+    afterEvaluate { proj ->
+        def curJavaMajor = JavaVersion.current().majorVersion.toInteger()
+        def javaExt = proj.extensions.findByName('java')
+        if (javaExt != null) {
+            javaExt.toolchain.languageVersion.set(JavaLanguageVersion.of(curJavaMajor))
+        }
+        proj.tasks.matching { it.class.name.contains('KotlinCompile') }.configureEach { t ->
+            if (t.hasProperty('kotlinJavaToolchain')) {
+                t.kotlinJavaToolchain.jdk.use(System.getProperty('java.home'), JavaVersion.current())
+            }
+            if (t.hasProperty('kotlinOptions')) {
+                t.kotlinOptions.jvmTarget = '21'
+            }
+        }
+    }
+}
+
+task clean(type: Delete) {
+    delete rootProject.buildDir
+}

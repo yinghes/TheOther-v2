@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Calendar, Check, CheckSquare, Plus, Repeat, Search, Timer, X } from '@lucide/svelte';
+  import { Calendar, Check, CheckSquare, MoreHorizontal, Plus, Repeat, Search, Timer, X } from '@lucide/svelte';
   import { app } from '../lib/store.svelte';
   import {
     addDays,
@@ -28,6 +28,7 @@
   let dragOverStage = $state<TaskStage | null>(null);
   let addingStage = $state<TaskStage | null>(null);
   let inlineTitle = $state('');
+  let mobileStage = $state<TaskStage>('today');
 
   let openTasks = $derived.by(() => {
     const q = app.searchQuery.trim();
@@ -115,14 +116,14 @@
 
 <div class="h-full flex flex-col overflow-hidden">
   <!-- Header -->
-  <header class="px-6 pt-5 pb-3 flex items-center justify-between gap-4 shrink-0">
-    <div class="flex items-center gap-3">
-      <h1 class="text-[22px] font-semibold tracking-tight">看板</h1>
-      <span class="text-[12.5px]" style="color: var(--text-muted);">拖动卡片跨栏即可调整时间阶段（支持撤销）</span>
+  <header class="px-4 md:px-6 pt-4 md:pt-5 pb-3 flex items-center justify-between gap-3 shrink-0">
+    <div class="flex items-center gap-3 min-w-0">
+      <h1 class="text-[20px] md:text-[22px] font-semibold tracking-tight">看板</h1>
+      <span class="hidden md:inline text-[12.5px]" style="color: var(--text-muted);">拖动卡片跨栏即可调整时间阶段（支持撤销）</span>
     </div>
 
     <div class="flex items-center gap-2">
-      <div class="relative w-48">
+      <div class="hidden sm:block relative w-44 md:w-48">
         <Search class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" style="color: var(--text-muted);" />
         <input
           type="text"
@@ -138,7 +139,7 @@
       </div>
       <button
         type="button"
-        class="btn-primary h-8.5 px-3.5 text-[13px] flex items-center gap-1.5 cursor-pointer"
+        class="btn-primary h-8.5 px-3 md:px-3.5 text-[12.5px] md:text-[13px] flex items-center gap-1.5 cursor-pointer"
         onclick={() => (app.taskDrawer = { mode: 'new' })}
       >
         <Plus class="w-4 h-4" /> 新建任务
@@ -146,8 +147,120 @@
     </div>
   </header>
 
-  <!-- 4 Independent Scrollable Columns (Never clip cards outside column bounds!) -->
-  <div class="flex-1 overflow-x-auto px-6 pb-5 pt-1">
+  <!-- Mobile Stage Tabs (< 768px: smooth single-column touch board!) -->
+  <div class="md:hidden px-4 pb-2.5 shrink-0">
+    <div class="grid grid-cols-4 gap-1 p-1 rounded-xl" style="background: var(--bg-subtle); border: 1px solid var(--border-subtle);">
+      {#each columns as col (col.id)}
+        {@const active = mobileStage === col.id}
+        {@const cnt = tasksIn(col.id).length}
+        <button
+          type="button"
+          class="h-8.5 rounded-lg text-[12px] font-medium flex items-center justify-center gap-1 cursor-pointer transition-colors"
+          style="
+            background: {active ? 'var(--bg-card)' : 'transparent'};
+            color: {active ? col.color : 'var(--text-muted)'};
+          "
+          onclick={() => (mobileStage = col.id)}
+        >
+          <span>{col.label}</span>
+          <span class="font-mono-num text-[11px] opacity-80">{cnt}</span>
+        </button>
+      {/each}
+    </div>
+  </div>
+
+  <!-- Mobile Single Active Column -->
+  <div class="md:hidden flex-1 overflow-y-auto px-4 pb-5 space-y-2.5">
+    {#each tasksIn(mobileStage) as t (t.id)}
+      {@const prio = taskPriority(t)}
+      {@const tags = taskTags(t)}
+      {@const span = humanTaskSpan(t)}
+      {@const proj = projectOf(t)}
+      {@const rep = repeatLabel(t.repeat, t.repeat_extra)}
+      {@const subDone = t.subtasks.filter((s) => s.done).length}
+      <div class="surface-card p-3.5 space-y-2">
+        <div class="flex items-start gap-2.5">
+          <button
+            type="button"
+            class="w-5 h-5 mt-0.5 rounded-[5px] flex items-center justify-center shrink-0 cursor-pointer"
+            style="border: 1.5px solid {prio === '高' ? 'var(--danger)' : prio === '中' ? 'var(--warning)' : 'var(--border-strong)'};"
+            onclick={() => app.toggleTask(t.id)}
+          ></button>
+          <button
+            type="button"
+            class="flex-1 min-w-0 text-left text-[14px] font-medium leading-snug cursor-pointer"
+            onclick={() => (app.taskDrawer = { mode: 'edit', id: t.id })}
+          >
+            {t.title}
+          </button>
+          <button
+            type="button"
+            class="btn-ghost w-7 h-7 flex items-center justify-center shrink-0 cursor-pointer"
+            aria-label="移动或操作"
+            onclick={(e) => openCardMenu(e, t)}
+          >
+            <MoreHorizontal class="w-4 h-4" />
+          </button>
+        </div>
+
+        {#if proj || tags.length > 0}
+          <div class="flex items-center flex-wrap gap-1 pl-7.5">
+            {#if proj}
+              <span class="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded" style="background: var(--bg-subtle); color: var(--text-secondary);">
+                <span class="w-1.5 h-1.5 rounded-full" style="background: {proj.color};"></span>
+                {proj.name}
+              </span>
+            {/if}
+            {#each tags as tg}
+              <span class="text-[11px] px-1.5 py-0.5 rounded" style="background: var(--accent-soft); color: var(--accent);">#{tg}</span>
+            {/each}
+          </div>
+        {/if}
+
+        <div class="flex items-center justify-between pl-7.5 text-[11.5px]" style="color: var(--text-muted);">
+          <div class="flex items-center gap-2">
+            {#if span}
+              <span class="inline-flex items-center gap-1 font-mono-num" style="color: {mobileStage === 'overdue' ? 'var(--danger)' : 'var(--text-secondary)'};">
+                <Calendar class="w-3 h-3" /> {span}
+              </span>
+            {/if}
+            {#if rep}<Repeat class="w-3 h-3" />{/if}
+            {#if t.subtasks.length > 0}
+              <span class="inline-flex items-center gap-1 font-mono-num"><CheckSquare class="w-3 h-3" /> {subDone}/{t.subtasks.length}</span>
+            {/if}
+          </div>
+        </div>
+      </div>
+    {/each}
+
+    {#if tasksIn(mobileStage).length === 0}
+      <div class="surface-card py-10 text-center text-[13px]" style="color: var(--text-muted);">
+        该阶段暂无任务
+      </div>
+    {/if}
+
+    {#if mobileStage !== 'overdue'}
+      <button
+        type="button"
+        class="w-full btn-outline h-10 text-[13px] flex items-center justify-center gap-1.5 cursor-pointer"
+        onclick={() =>
+          (app.taskDrawer = {
+            mode: 'new',
+            presetDate:
+              mobileStage === 'today'
+                ? toDateStr(today)
+                : mobileStage === 'later'
+                  ? toDateStr(addDays(today, 2))
+                  : null,
+          })}
+      >
+        <Plus class="w-4 h-4" /> 在「{columns.find((c) => c.id === mobileStage)?.label}」添加任务
+      </button>
+    {/if}
+  </div>
+
+  <!-- Desktop 4 Independent Scrollable Columns (Never clip cards outside column bounds!) -->
+  <div class="hidden md:block flex-1 overflow-x-auto px-6 pb-5 pt-1">
     <div class="grid grid-cols-4 gap-3.5 h-full min-w-[760px]">
       {#each columns as col (col.id)}
         {@const items = tasksIn(col.id)}

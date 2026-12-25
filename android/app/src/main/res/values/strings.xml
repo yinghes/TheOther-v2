@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">The Other</string>
+    <string name="title_activity_main">The Other</string>
+    <string name="package_name">com.yinghes.theother</string>
+    <string name="custom_url_scheme">com.yinghes.theother</string>
+</resources>

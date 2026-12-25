@@ -44,3 +44,8 @@
   cd android
   .\gradlew.bat assembleRelease
   ```
+  签名密钥与口令不随仓库分发：把 `theother-release.jks` 放到 `android/app/`，并在 `android/keystore.properties` 写入 `storeFile` / `storePassword` / `keyAlias` / `keyPassword` 后即可产出已签名的 release 包。
+
+## 开源协议
+
+[MIT](./LICENSE) © 2026 yinghes

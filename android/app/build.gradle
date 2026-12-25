@@ -14,14 +14,20 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // 签名凭据放在仓库外的 android/keystore.properties（已 gitignore），不要写回本文件
+    def keystorePropsFile = rootProject.file('keystore.properties')
+    def keystoreProps = new Properties()
+    if (keystorePropsFile.exists()) {
+        keystorePropsFile.withInputStream { keystoreProps.load(it) }
+    }
     signingConfigs {
         release {
-            def ks = file('theother-release.jks')
-            if (ks.exists()) {
+            def ks = file(keystoreProps.getProperty('storeFile', 'theother-release.jks'))
+            if (ks.exists() && keystoreProps.getProperty('storePassword')) {
                 storeFile ks
-                storePassword 'theother_release_key'
-                keyAlias 'theother'
-                keyPassword 'theother_release_key'
+                storePassword keystoreProps.getProperty('storePassword')
+                keyAlias keystoreProps.getProperty('keyAlias', 'theother')
+                keyPassword keystoreProps.getProperty('keyPassword')
             }
         }
     }
@@ -29,7 +35,7 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            if (file('theother-release.jks').exists()) {
+            if (keystorePropsFile.exists()) {
                 signingConfig signingConfigs.release
             }
         }

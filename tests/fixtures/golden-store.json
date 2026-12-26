@@ -1,0 +1,358 @@
+{
+  "schema": 5,
+  "theme": "ink",
+  "next_id": 6,
+  "tasks": [
+    {
+      "id": 1,
+      "title": "每周迭代评审与回归测试",
+      "notes": "跨 3 天的每周例行迭代任务，用于验证多日跨度重复任务不发生漂移。",
+      "done": false,
+      "created": 1773014400000,
+      "updated": 1773619200000,
+      "completed": null,
+      "order": 1,
+      "fields": {
+        "start": "2026-03-16",
+        "due": "2026-03-18",
+        "priority": "高",
+        "tags": ["工程", "迭代"]
+      },
+      "subtasks": [],
+      "repeat": "weekly",
+      "repeat_anchor_day": 16,
+      "project_id": "proj-eng",
+      "focus_mins": 50
+    },
+    {
+      "id": 2,
+      "title": "月底财务对账与账单归档",
+      "notes": "固定锚定每月 31 日，2 月应自动收拢至 28/29 日，3 月恢复 31 日。",
+      "done": false,
+      "created": 1769817600000,
+      "updated": 1769817600000,
+      "completed": null,
+      "order": 2,
+      "fields": {
+        "due": "2026-01-31",
+        "priority": "中",
+        "tags": ["财务", "月度"]
+      },
+      "subtasks": [],
+      "repeat": "monthly",
+      "repeat_anchor_day": 31,
+      "project_id": "proj-life",
+      "focus_mins": 25
+    },
+    {
+      "id": 3,
+      "title": "发布 v2.1.0 桌面与安卓双端构建",
+      "notes": "含提醒时间、多级子任务与多标签的完整任务样例。",
+      "done": false,
+      "created": 1773532800000,
+      "updated": 1773633600000,
+      "completed": null,
+      "order": 3,
+      "fields": {
+        "due": "2026-03-16",
+        "priority": "高",
+        "tags": ["发布", "CI", "跨端"]
+      },
+      "subtasks": [
+        { "text": "核对四处版本号一致性", "done": true },
+        { "text": "运行前端 Vitest 与 Rust cargo test", "done": true },
+        { "text": "上传 GitHub Release 产物", "done": false }
+      ],
+      "repeat": null,
+      "due_time": "18:30",
+      "project_id": "proj-eng",
+      "focus_mins": 75
+    },
+    {
+      "id": 4,
+      "title": "精读《系统架构设计》并写笔记",
+      "notes": "自定义周几重复任务，位于未来日程。",
+      "done": false,
+      "created": 1773532800000,
+      "updated": 1773532800000,
+      "completed": null,
+      "order": 4,
+      "fields": {
+        "start": "2026-03-20",
+        "due": "2026-03-22",
+        "priority": "低",
+        "tags": ["阅读"]
+      },
+      "subtasks": [],
+      "repeat": null,
+      "repeat_extra": {
+        "kind": "custom_weekdays",
+        "days": [1, 3, 5]
+      },
+      "project_id": "proj-study",
+      "focus_mins": 0
+    },
+    {
+      "id": 5,
+      "title": "整理桌面端快捷键说明文档",
+      "notes": "无日期的收集箱任务。",
+      "done": false,
+      "created": 1773446400000,
+      "updated": 1773446400000,
+      "completed": null,
+      "order": 5,
+      "fields": {
+        "priority": "低",
+        "tags": ["文档"]
+      },
+      "subtasks": [],
+      "repeat": null,
+      "project_id": "proj-eng",
+      "focus_mins": 0
+    }
+  ],
+  "fields": [
+    {
+      "key": "start",
+      "label": "开始",
+      "kind": "date",
+      "options": [],
+      "default": null,
+      "source": "core",
+      "show_in_list": false,
+      "expr": "",
+      "hint": ""
+    },
+    {
+      "key": "due",
+      "label": "日期",
+      "kind": "date",
+      "options": [],
+      "default": null,
+      "source": "core",
+      "show_in_list": true,
+      "expr": "",
+      "hint": ""
+    },
+    {
+      "key": "priority",
+      "label": "优先级",
+      "kind": "select",
+      "options": ["低", "中", "高"],
+      "default": null,
+      "source": "core",
+      "show_in_list": true,
+      "expr": "",
+      "hint": ""
+    }
+  ],
+  "disabled": [],
+  "habits": [
+    {
+      "id": 1,
+      "name": "深度阅读 30 分钟",
+      "marks": [
+        "2026-03-10",
+        "2026-03-11",
+        "2026-03-12",
+        "2026-03-14",
+        "2026-03-15",
+        "2026-03-16"
+      ],
+      "created": 1772409600000,
+      "archived": false,
+      "ended": null,
+      "order": 1,
+      "weekly": 7,
+      "daily_target": 1,
+      "counts": {
+        "2026-03-10": 1,
+        "2026-03-11": 1,
+        "2026-03-12": 1,
+        "2026-03-14": 1,
+        "2026-03-15": 1,
+        "2026-03-16": 1
+      },
+      "notes": {
+        "2026-03-16": "读完第四章，梳理了核心架构图"
+      },
+      "focus_mins": {
+        "2026-03-14": 30,
+        "2026-03-15": 35,
+        "2026-03-16": 25
+      }
+    },
+    {
+      "id": 2,
+      "name": "饮水与起身拉伸",
+      "marks": [
+        "2026-03-12",
+        "2026-03-13",
+        "2026-03-14",
+        "2026-03-15"
+      ],
+      "created": 1772409600000,
+      "archived": false,
+      "ended": null,
+      "order": 2,
+      "weekly": 0,
+      "daily_target": 4,
+      "counts": {
+        "2026-03-12": 4,
+        "2026-03-13": 5,
+        "2026-03-14": 4,
+        "2026-03-15": 4,
+        "2026-03-16": 2
+      },
+      "notes": {
+        "2026-03-13": "运动日多喝了一杯"
+      },
+      "focus_mins": {}
+    },
+    {
+      "id": 3,
+      "name": "力量训练（一三五）",
+      "marks": [
+        "2026-03-02",
+        "2026-03-04",
+        "2026-03-06",
+        "2026-03-09",
+        "2026-03-13",
+        "2026-03-16"
+      ],
+      "created": 1772323200000,
+      "archived": false,
+      "ended": null,
+      "order": 3,
+      "weekly": 3,
+      "daily_target": 1,
+      "counts": {
+        "2026-03-02": 1,
+        "2026-03-04": 1,
+        "2026-03-06": 1,
+        "2026-03-09": 1,
+        "2026-03-13": 1,
+        "2026-03-16": 1
+      },
+      "notes": {
+        "2026-03-11": "出差日跳过一次训练"
+      },
+      "focus_mins": {
+        "2026-03-09": 45,
+        "2026-03-13": 45,
+        "2026-03-16": 50
+      },
+      "schedule_days": [1, 3, 5],
+      "skips": ["2026-03-11"]
+    },
+    {
+      "id": 4,
+      "name": "冬季晨跑 5 公里",
+      "marks": [
+        "2026-02-20",
+        "2026-02-21",
+        "2026-02-22",
+        "2026-02-25",
+        "2026-02-26"
+      ],
+      "created": 1769904000000,
+      "archived": true,
+      "ended": "2026-02-28",
+      "order": 4,
+      "weekly": 0,
+      "daily_target": 1,
+      "counts": {
+        "2026-02-20": 1,
+        "2026-02-21": 1,
+        "2026-02-22": 1,
+        "2026-02-25": 1,
+        "2026-02-26": 1
+      },
+      "notes": {
+        "2026-02-26": "冬季阶段目标完成"
+      },
+      "focus_mins": {
+        "2026-02-20": 30,
+        "2026-02-26": 30
+      }
+    }
+  ],
+  "next_habit_id": 5,
+  "prefs": {
+    "view": "checkin",
+    "show_done": false,
+    "group_by_date": true,
+    "rail_labels": true,
+    "calendar_month": "2026-03",
+    "filter": "open",
+    "flat": false,
+    "cal_week_view": false,
+    "cal_show_habits": true,
+    "reduce_motion": false,
+    "close_to_tray": true,
+    "reminder_enabled": true,
+    "reminder_hour": 21,
+    "reminder_min": 30,
+    "theme_mode": "dark",
+    "launch_at_startup": false,
+    "hotkey": "Alt+Shift+O",
+    "focus_default_mins": 25,
+    "focus_sound": true,
+    "task_reminders_enabled": true,
+    "sort_by": "manual",
+    "sidebar_collapsed": false,
+    "window_maximized": false
+  },
+  "projects": [
+    {
+      "id": "proj-eng",
+      "name": "工程与研发",
+      "color": "#7C6FF7",
+      "order": 1
+    },
+    {
+      "id": "proj-life",
+      "name": "生活与健康",
+      "color": "#34D399",
+      "order": 2
+    },
+    {
+      "id": "proj-study",
+      "name": "阅读与学习",
+      "color": "#F59E0B",
+      "order": 3
+    }
+  ],
+  "focus_sessions": [
+    {
+      "id": "fs-golden-1",
+      "started_at": 1773621000000,
+      "ended_at": 1773622500000,
+      "duration_mins": 25,
+      "mode": "countdown",
+      "target_kind": "habit",
+      "target_id": 1,
+      "target_title": "深度阅读 30 分钟"
+    },
+    {
+      "id": "fs-golden-2",
+      "started_at": 1773626400000,
+      "ended_at": 1773629400000,
+      "duration_mins": 50,
+      "mode": "stopwatch",
+      "target_kind": "task",
+      "target_id": 3,
+      "target_title": "发布 v2.1.0 桌面与安卓双端构建"
+    },
+    {
+      "id": "fs-golden-3",
+      "started_at": 1773630000000,
+      "ended_at": 1773630300000,
+      "duration_mins": 5,
+      "mode": "break",
+      "target_kind": "free",
+      "target_id": null,
+      "target_title": "自由专注"
+    }
+  ]
+}

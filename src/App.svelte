@@ -172,6 +172,19 @@
 
     <main class="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative">
       <MobileTopBar />
+      <!-- Persistence Error Banner (Never hide disk/storage write failures!) -->
+      {#if app.payload?.last_error}
+        <div
+          class="px-4 md:px-5 py-2 text-[12.5px] flex items-center justify-between gap-3 border-b shrink-0 anim-fade"
+          style="background: var(--danger-soft); color: var(--danger); border-color: var(--border-subtle);"
+        >
+          <span class="flex items-center gap-2 min-w-0">
+            <AlertTriangle class="w-4 h-4 shrink-0" />
+            <span class="break-words">存储异常：{app.payload.last_error}</span>
+          </span>
+        </div>
+      {/if}
+
       <!-- Data safety banner (Restored / Corrupt / Newer) -->
       {#if loadBanner}
         <div
@@ -233,7 +246,7 @@
 
       <!-- Post-Focus Completion Action Strip -->
       {#if app.focusCompletedBanner}
-        {@const sess = app.focusCompletedBanner.session}
+        {const sess = $derived(app.focusCompletedBanner.session)}
         <div
           class="px-4 md:px-5 py-2.5 text-[12.5px] md:text-[13px] flex flex-wrap items-center justify-between gap-2.5 border-b shrink-0 anim-fade"
           style="background: var(--success-soft); color: var(--success); border-color: rgba(52, 211, 153, 0.25);"

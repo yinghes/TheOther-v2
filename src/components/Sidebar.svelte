@@ -21,7 +21,7 @@
   } from '@lucide/svelte';
   import { app } from '../lib/store.svelte';
   import { updater } from '../lib/updater.svelte';
-  import { formatDurationSecs, habitHit, habitIsScheduled, todayDate, toDateStr } from '../lib/date';
+  import { formatDurationSecs, habitHit, habitIsScheduled } from '../lib/date';
   import type { PageId } from '../lib/types';
 
   const PROJECT_COLORS = ['#7C6FF7', '#34D399', '#FBBF24', '#F87171', '#38BDF8', '#EC4899'];
@@ -36,8 +36,8 @@
   let collapsed = $derived(app.prefs?.sidebar_collapsed ?? false);
   let isLight = $derived(app.prefs?.theme_mode === 'light');
 
-  const today = $derived(todayDate());
-  const todayKey = $derived(toDateStr(today));
+  const today = $derived(app.todayDate);
+  const todayKey = $derived(app.todayKey);
 
   let activeHabits = $derived(app.habits.filter((h) => !h.archived));
   let scheduledTodayHabits = $derived(activeHabits.filter((h) => habitIsScheduled(h, today)));
@@ -174,8 +174,8 @@
     <!-- Main Views -->
     <nav class="space-y-0.5">
       {#each navItems as item (item.id)}
-        {@const Icon = item.icon}
-        {@const active = app.page === item.id && (item.id !== 'list' || app.selectedProjectId === null)}
+        {const Icon = $derived(item.icon)}
+        {const active = $derived(app.page === item.id && (item.id !== 'list' || app.selectedProjectId === null))}
         <button
           class="w-full flex items-center gap-2.5 h-9 px-2.5 rounded-lg text-[13.5px] transition-colors cursor-pointer {collapsed ? 'justify-center px-0' : 'justify-between'}"
           style="
@@ -279,8 +279,8 @@
                 </div>
               </div>
             {:else}
-              {@const active = (app.page === 'list' || app.page === 'board') && app.selectedProjectId === proj.id}
-              {@const cnt = projectCount(proj.id)}
+              {const active = $derived((app.page === 'list' || app.page === 'board') && app.selectedProjectId === proj.id)}
+              {const cnt = $derived(projectCount(proj.id))}
               <button
                 class="w-full flex items-center justify-between h-8 px-2.5 rounded-lg text-[13px] transition-colors cursor-pointer"
                 style="

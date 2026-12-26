@@ -35,7 +35,18 @@ async function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>): Prom
 export const api = {
   async getState(): Promise<FullStatePayload> {
     if (isTauri()) return tauriInvoke('get_state');
+    await mobileEngine.init();
     return mobileEngine.getState();
+  },
+
+  async getInstallMode(): Promise<'portable' | 'installed'> {
+    if (!isTauri()) return 'portable';
+    try {
+      const mode = await tauriInvoke<string>('get_install_mode');
+      return mode === 'installed' ? 'installed' : 'portable';
+    } catch {
+      return 'portable';
+    }
   },
 
   async createTask(input: TaskInput): Promise<MutationResult> {
@@ -247,7 +258,7 @@ export const api = {
 
   async dismissLoadBanner(): Promise<FullStatePayload> {
     if (isTauri()) return tauriInvoke('dismiss_load_banner');
-    return mobileEngine.getState();
+    return mobileEngine.dismissLoadBanner();
   },
 
   async pickSaveFile(defaultName: string, ext: string): Promise<string | null> {

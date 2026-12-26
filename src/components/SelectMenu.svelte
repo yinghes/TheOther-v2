@@ -83,7 +83,7 @@
       class="hidden md:block surface-popover absolute top-full mt-1.5 z-50 min-w-[168px] max-h-64 overflow-y-auto p-1.5 anim-pop {align === 'right' ? 'right-0' : 'left-0'} {fullWidth ? 'w-full' : ''}"
     >
       {#each options as opt (opt.value)}
-        {@const active = opt.value === value}
+        {const active = $derived(opt.value === value)}
         <button
           type="button"
           class="w-full flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg text-[12.5px] text-left cursor-pointer transition-colors"
@@ -147,7 +147,7 @@
 
         <div class="overflow-y-auto space-y-1.5 pb-1">
           {#each options as opt (opt.value)}
-            {@const active = opt.value === value}
+            {const active = $derived(opt.value === value)}
             <button
               type="button"
               class="w-full flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl text-left cursor-pointer transition-colors"

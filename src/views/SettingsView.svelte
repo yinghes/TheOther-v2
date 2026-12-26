@@ -25,8 +25,23 @@
   import type { ImportPreview } from '../lib/types';
 
   let hotkeyDraft = $state('Alt+Shift+O');
+  let proxyDraft = $state(updater.proxyPrefix);
   let importPreview = $state<ImportPreview | null>(null);
   let importing = $state(false);
+
+  $effect(() => {
+    proxyDraft = updater.proxyPrefix;
+  });
+
+  function saveProxyPrefix() {
+    updater.setProxyPrefix(proxyDraft);
+    proxyDraft = updater.proxyPrefix;
+    app.showToast(
+      updater.proxyPrefix ? `已保存下载代理前缀：${updater.proxyPrefix}` : '已恢复直连 GitHub 下载',
+      false,
+      'success'
+    );
+  }
 
   const themeOptions: Array<{ val: 'dark' | 'light' | 'system'; lbl: string; icon: typeof Moon }> = [
     { val: 'dark', lbl: '深色', icon: Moon },
@@ -136,8 +151,8 @@
           </div>
           <div class="grid grid-cols-3 sm:flex p-0.5 rounded-lg shrink-0" style="background: var(--bg-subtle); border: 1px solid var(--border-subtle);">
             {#each themeOptions as opt}
-              {@const Icon = opt.icon}
-              {@const active = prefs.theme_mode === opt.val}
+              {const Icon = $derived(opt.icon)}
+              {const active = $derived(prefs.theme_mode === opt.val)}
               <button
                 type="button"
                 class="h-8 px-2.5 sm:px-3 rounded-md text-[12.5px] flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
@@ -354,7 +369,7 @@
         <div class="rounded-lg px-3 py-2 text-[12px] font-mono-num flex flex-wrap items-center justify-between gap-1.5" style="background: var(--bg-subtle); color: var(--text-secondary);">
           <span class="truncate min-w-0">存档位置：{app.payload?.paths.store_file}</span>
           <span class="inline-flex items-center gap-1 shrink-0" style="color: var(--success);">
-            <CheckCircle2 class="w-3.5 h-3.5" /> 兼容 Schema {app.data?.schema ?? 5}
+            <CheckCircle2 class="w-3.5 h-3.5" /> 兼容 Schema {app.data?.schema ?? 6}
           </span>
         </div>
 
@@ -545,6 +560,52 @@
             class="w-4 h-4 accent-[var(--accent)] cursor-pointer shrink-0"
           />
         </label>
+
+        <!-- Optional Custom GitHub Download Proxy Prefix -->
+        <div class="space-y-2 pt-3 border-t" style="border-color: var(--border-subtle);">
+          <div>
+            <div class="text-[13.5px] font-medium">自定义下载代理前缀（可选）</div>
+            <div class="text-[12px]" style="color: var(--text-muted);">
+              仅用于加速 GitHub 安装包下载（如填写 <span class="font-mono-num">https://gh-proxy.com/</span> 或自建代理，留空则直连）
+            </div>
+          </div>
+          <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+            <input
+              type="url"
+              enterkeyhint="done"
+              bind:value={proxyDraft}
+              placeholder="留空直连 GitHub，例如 https://gh-proxy.com/"
+              class="input-base flex-1 min-w-0 h-8.5 px-2.5 text-[12.5px] font-mono-num"
+              onkeydown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  saveProxyPrefix();
+                }
+              }}
+            />
+            <div class="flex items-center gap-1.5 shrink-0">
+              {#if updater.proxyPrefix || proxyDraft.trim()}
+                <button
+                  type="button"
+                  class="btn-ghost h-8.5 px-2.5 text-[12px] whitespace-nowrap cursor-pointer"
+                  onclick={() => {
+                    proxyDraft = '';
+                    saveProxyPrefix();
+                  }}
+                >
+                  清空
+                </button>
+              {/if}
+              <button
+                type="button"
+                class="btn-outline h-8.5 px-3 text-[12.5px] whitespace-nowrap cursor-pointer"
+                onclick={saveProxyPrefix}
+              >
+                保存
+              </button>
+            </div>
+          </div>
+        </div>
       </section>
     </div>
   </div>

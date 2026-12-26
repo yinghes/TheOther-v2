@@ -15,8 +15,8 @@
   } from '../lib/date';
   import type { Habit } from '../lib/types';
 
-  const today = $derived(todayDate());
-  const todayKey = $derived(toDateStr(today));
+  const today = $derived(app.todayDate);
+  const todayKey = $derived(app.todayKey);
 
   let selectedYear = $state(todayDate().getFullYear());
   let filterHabitId = $state<number | null>(null);
@@ -56,9 +56,10 @@
   let maxBestStreak = $derived(allHabits.reduce((mx, h) => Math.max(mx, habitBestStreak(h)), 0));
 
   let totalFocusMins = $derived.by(() => {
+    const archived = app.data?.archived_focus_mins ?? 0;
     const sessions = app.data?.focus_sessions ?? [];
-    if (sessions.length > 0) {
-      return sessions.reduce((s, x) => s + (x.duration_mins || 0), 0);
+    if (sessions.length > 0 || archived > 0) {
+      return archived + sessions.reduce((s, x) => s + (x.duration_mins || 0), 0);
     }
     const habitMins = allHabits.reduce((s, h) => s + habitTotalFocus(h), 0);
     const taskMins = app.tasks.reduce((s, t) => s + (t.focus_mins || 0), 0);
@@ -394,9 +395,9 @@
         <!-- Mobile Card Ledger (Zero awkward horizontal table scrolling!) -->
         <div class="md:hidden divide-y" style="border-color: var(--border-subtle);">
           {#each ledgerRows as h (h.id)}
-            {@const cov = Math.round(habitCoverage(h) * 100)}
-            {@const best = habitBestStreak(h)}
-            {@const fmins = habitTotalFocus(h)}
+            {const cov = $derived(Math.round(habitCoverage(h) * 100))}
+            {const best = $derived(habitBestStreak(h))}
+            {const fmins = $derived(habitTotalFocus(h))}
             <div class="p-4 space-y-2.5" style="opacity: {h.archived ? 0.72 : 1};">
               <div class="flex items-center justify-between gap-2">
                 <button
@@ -467,9 +468,9 @@
             </thead>
             <tbody>
               {#each ledgerRows as h (h.id)}
-                {@const cov = Math.round(habitCoverage(h) * 100)}
-                {@const best = habitBestStreak(h)}
-                {@const fmins = habitTotalFocus(h)}
+                {const cov = $derived(Math.round(habitCoverage(h) * 100))}
+                {const best = $derived(habitBestStreak(h))}
+                {const fmins = $derived(habitTotalFocus(h))}
                 <tr
                   class="border-b last:border-b-0 transition-colors hover:bg-white/[0.02] whitespace-nowrap"
                   style="border-color: var(--border-subtle); opacity: {h.archived ? 0.7 : 1};"

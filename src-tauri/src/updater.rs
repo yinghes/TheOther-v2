@@ -30,6 +30,66 @@ pub struct UpdateInstallOutcome {
     pub path: String,
 }
 
+/// Detect whether the running binary is installed (NSIS / Program Files / Local Programs)
+/// or running as a standalone portable executable.
+pub fn detect_install_mode() -> String {
+    match std::env::current_exe() {
+        Ok(exe) => detect_install_mode_for_exe(&exe).to_string(),
+        Err(_) => "portable".to_string(),
+    }
+}
+
+fn detect_install_mode_for_exe(exe: &Path) -> &'static str {
+    if let Some(parent) = exe.parent() {
+        if parent.join("uninstall.exe").exists() {
+            return "installed";
+        }
+        let parent_lower = parent.to_string_lossy().to_lowercase();
+        if parent_lower.contains("\\program files")
+            || parent_lower.contains("\\appdata\\local\\programs\\")
+            || parent_lower.ends_with("\\appdata\\local\\programs")
+        {
+            return "installed";
+        }
+    }
+    "portable"
+}
+
+fn encode_base64(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] =
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(((input.len() + 2) / 3) * 4);
+    let mut i = 0;
+    while i < input.len() {
+        let b0 = input[i] as u32;
+        let b1 = if i + 1 < input.len() { input[i + 1] as u32 } else { 0 };
+        let b2 = if i + 2 < input.len() { input[i + 2] as u32 } else { 0 };
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((triple >> 18) & 0x3F) as usize] as char);
+        out.push(TABLE[((triple >> 12) & 0x3F) as usize] as char);
+        if i + 1 < input.len() {
+            out.push(TABLE[((triple >> 6) & 0x3F) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if i + 2 < input.len() {
+            out.push(TABLE[(triple & 0x3F) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        i += 3;
+    }
+    out
+}
+
+fn encode_powershell_utf16le_base64(script: &str) -> String {
+    let mut bytes = Vec::with_capacity(script.len() * 2);
+    for unit in script.encode_utf16() {
+        bytes.extend_from_slice(&unit.to_le_bytes());
+    }
+    encode_base64(&bytes)
+}
+
 /// Remove leftover `.old` executable left from a previous self-update.
 pub fn cleanup_old_exe() {
     if let Ok(exe) = std::env::current_exe() {
@@ -280,15 +340,24 @@ fn apply_portable_exe_swap(
         return Err(format!("写入新程序失败：{}", e));
     }
 
-    // Launch new exe after ~1s so single-instance lock is cleanly released by this exiting process
+    // Launch new exe after ~900ms via UTF-16LE Base64 PowerShell -EncodedCommand so paths
+    // containing &, %, ^, spaces, quotes, or Unicode characters are handled safely.
     let exe_str = current_exe.display().to_string();
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let cmd_line = format!(
-        "ping 127.0.0.1 -n 2 > nul & start \"\" \"{}\"",
-        exe_str.replace('"', "")
+    let escaped_path = exe_str.replace('\'', "''");
+    let ps_script = format!(
+        "Start-Sleep -Milliseconds 900; Start-Process -FilePath '{}'",
+        escaped_path
     );
-    let _ = Command::new("cmd")
-        .args(["/C", &cmd_line])
+    let encoded_cmd = encode_powershell_utf16le_base64(&ps_script);
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let _ = Command::new("powershell.exe")
+        .args([
+            "-NoProfile",
+            "-WindowStyle",
+            "Hidden",
+            "-EncodedCommand",
+            &encoded_cmd,
+        ])
         .creation_flags(CREATE_NO_WINDOW)
         .spawn();
 
@@ -311,4 +380,38 @@ fn apply_portable_exe_swap(
     _downloaded_exe: &Path,
 ) -> Result<UpdateInstallOutcome, String> {
     Err("非 Windows 平台不支持 exe 替换".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn base64_and_powershell_utf16le_encoding() {
+        assert_eq!(encode_base64(b""), "");
+        assert_eq!(encode_base64(b"f"), "Zg==");
+        assert_eq!(encode_base64(b"fo"), "Zm8=");
+        assert_eq!(encode_base64(b"foo"), "Zm9v");
+        assert_eq!(encode_base64(b"foobar"), "Zm9vYmFy");
+        // "hi" in UTF-16LE is [0x68, 0x00, 0x69, 0x00] -> "aABpAA=="
+        assert_eq!(encode_powershell_utf16le_base64("hi"), "aABpAA==");
+    }
+
+    #[test]
+    fn install_mode_detection_rules() {
+        assert_eq!(
+            detect_install_mode_for_exe(Path::new(r"C:\Program Files\The Other\The Other.exe")),
+            "installed"
+        );
+        assert_eq!(
+            detect_install_mode_for_exe(Path::new(
+                r"C:\Users\alice\AppData\Local\Programs\The Other\The Other.exe"
+            )),
+            "installed"
+        );
+        assert_eq!(
+            detect_install_mode_for_exe(Path::new(r"D:\PortableApps\TheOther\theother.exe")),
+            "portable"
+        );
+    }
 }

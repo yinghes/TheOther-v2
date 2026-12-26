@@ -31,7 +31,6 @@
     habitWeekHits,
     isoWeekday,
     lastNDays,
-    todayDate,
     toDateStr,
     weekOf,
   } from '../lib/date';
@@ -56,8 +55,8 @@
     note?: string;
   } | null>(null);
 
-  const today = $derived(todayDate());
-  const todayKey = $derived(toDateStr(today));
+  const today = $derived(app.todayDate);
+  const todayKey = $derived(app.todayKey);
   const weekDays = $derived(weekOf(today));
   const recent30 = $derived(lastNDays(today, 30));
 
@@ -317,7 +316,7 @@
       <div class="space-y-2.5 md:space-y-2">
         <div class="hidden md:flex items-center justify-end pr-[135px] gap-1.5 text-[11px] font-medium" style="color: var(--text-muted);">
           {#each weekDays as wd, idx}
-            {@const isToday = toDateStr(wd) === todayKey}
+            {const isToday = $derived(toDateStr(wd) === todayKey)}
             <div class="w-6 text-center" style={isToday ? 'color: var(--accent); font-weight: 600;' : ''}>
               {WEEKDAY_CN[idx]}
             </div>
@@ -325,19 +324,20 @@
         </div>
 
         {#each activeHabits as h (h.id)}
-          {@const done = habitHit(h, todayKey)}
-          {@const skipped = habitIsSkipped(h, todayKey)}
-          {@const scheduled = habitIsScheduled(h, today)}
-          {@const count = habitCountOn(h, todayKey)}
-          {@const target = Math.max(1, h.daily_target || 1)}
-          {@const streak = habitStreak(h, today)}
-          {@const weekHits = habitWeekHits(h, today)}
-          {@const weekDenom = h.schedule_days?.length ? h.schedule_days.length : (h.weekly || 7)}
-          {@const focusMins = habitTotalFocus(h)}
-          {@const todayNote = h.notes?.[todayKey] ?? ''}
-          {@const isNext = h.id === nextPendingId}
+          {const done = $derived(habitHit(h, todayKey))}
+          {const skipped = $derived(habitIsSkipped(h, todayKey))}
+          {const scheduled = $derived(habitIsScheduled(h, today))}
+          {const count = $derived(habitCountOn(h, todayKey))}
+          {const target = $derived(Math.max(1, h.daily_target || 1))}
+          {const streak = $derived(habitStreak(h, today))}
+          {const weekHits = $derived(habitWeekHits(h, today))}
+          {const weekDenom = $derived(h.schedule_days?.length ? h.schedule_days.length : (h.weekly || 7))}
+          {const focusMins = $derived(habitTotalFocus(h))}
+          {const todayNote = $derived(h.notes?.[todayKey] ?? '')}
+          {const isNext = $derived(h.id === nextPendingId)}
 
           <div
+            role="listitem"
             class="surface-card group transition-all"
             style="
               border-color: {dragOverId === h.id ? 'var(--accent)' : done ? 'rgba(52, 211, 153, 0.22)' : 'var(--border-subtle)'};
@@ -501,12 +501,12 @@
               <div class="flex items-center justify-between md:justify-end gap-1.5 sm:gap-2 pt-2 md:pt-0 border-t md:border-t-0 shrink-0" style="border-color: var(--border-subtle);">
                 <div class="flex items-center gap-1 sm:gap-1.5">
                   {#each weekDays as wd, wIdx}
-                    {@const key = toDateStr(wd)}
-                    {@const isFuture = key > todayKey}
-                    {@const hit = habitHit(h, key)}
-                    {@const daySkip = habitIsSkipped(h, key)}
-                    {@const isToday = key === todayKey}
-                    {@const dayCnt = habitCountOn(h, key)}
+                    {const key = $derived(toDateStr(wd))}
+                    {const isFuture = $derived(key > todayKey)}
+                    {const hit = $derived(habitHit(h, key))}
+                    {const daySkip = $derived(habitIsSkipped(h, key))}
+                    {const isToday = $derived(key === todayKey)}
+                    {const dayCnt = $derived(habitCountOn(h, key))}
                     <div class="flex flex-col items-center gap-0.5">
                       <span class="md:hidden text-[9.5px]" style="color: {isToday ? 'var(--accent)' : 'var(--text-muted)'};">
                         {WEEKDAY_CN[wIdx]}
@@ -644,7 +644,7 @@
         <!-- Mobile: 15×2 full-width grid per habit (All 30 days visible with zero clipping!) -->
         <div class="md:hidden space-y-3">
           {#each activeHabits as h (h.id)}
-            {@const hit30 = recent30.filter((d) => habitHit(h, toDateStr(d))).length}
+            {const hit30 = $derived(recent30.filter((d) => habitHit(h, toDateStr(d))).length)}
             <div class="space-y-1.5">
               <div class="flex items-center justify-between gap-2 text-[12.5px]">
                 <span class="truncate font-medium" style="color: var(--text-secondary);">{h.name}</span>
@@ -654,13 +654,13 @@
               </div>
               <div class="grid grid-cols-[repeat(15,minmax(0,1fr))] gap-1">
                 {#each recent30 as d}
-                  {@const key = toDateStr(d)}
-                  {@const hit = habitHit(h, key)}
-                  {@const skip = habitIsSkipped(h, key)}
-                  {@const isToday = key === todayKey}
-                  {@const cnt = habitCountOn(h, key)}
-                  {@const nt = h.notes?.[key]}
-                  {@const isSel = selected30Day?.habitId === h.id && selected30Day?.key === key}
+                  {const key = $derived(toDateStr(d))}
+                  {const hit = $derived(habitHit(h, key))}
+                  {const skip = $derived(habitIsSkipped(h, key))}
+                  {const isToday = $derived(key === todayKey)}
+                  {const cnt = $derived(habitCountOn(h, key))}
+                  {const nt = $derived(h.notes?.[key])}
+                  {const isSel = $derived(selected30Day?.habitId === h.id && selected30Day?.key === key)}
                   <button
                     type="button"
                     class="aspect-square rounded-[3px] transition-transform active:scale-95 cursor-pointer"
@@ -730,12 +730,12 @@
               <span class="text-[12.5px] truncate w-36 shrink-0" style="color: var(--text-secondary);">{h.name}</span>
               <div class="flex items-center gap-1 flex-1 justify-end">
                 {#each recent30 as d}
-                  {@const key = toDateStr(d)}
-                  {@const hit = habitHit(h, key)}
-                  {@const skip = habitIsSkipped(h, key)}
-                  {@const isToday = key === todayKey}
-                  {@const cnt = habitCountOn(h, key)}
-                  {@const nt = h.notes?.[key]}
+                  {const key = $derived(toDateStr(d))}
+                  {const hit = $derived(habitHit(h, key))}
+                  {const skip = $derived(habitIsSkipped(h, key))}
+                  {const isToday = $derived(key === todayKey)}
+                  {const cnt = $derived(habitCountOn(h, key))}
+                  {const nt = $derived(h.notes?.[key])}
                   <div
                     class="w-3.5 h-3.5 rounded-[3px] transition-transform hover:scale-125"
                     style="

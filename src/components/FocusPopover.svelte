@@ -24,8 +24,6 @@
     habitStreak,
     humanTaskSpan,
     taskPriority,
-    todayDate,
-    toDateStr,
   } from '../lib/date';
   import { matchQuery } from '../lib/search';
 
@@ -39,8 +37,8 @@
   let targetTab = $state<'all' | 'habit' | 'task'>('all');
   let targetQuery = $state('');
 
-  const today = $derived(todayDate());
-  const todayKey = $derived(toDateStr(today));
+  const today = $derived(app.todayDate);
+  const todayKey = $derived(app.todayKey);
 
   let focus = $derived(app.focus);
   let activeHabits = $derived(app.habits.filter((h) => !h.archived).sort((a, b) => a.order - b.order));
@@ -191,7 +189,7 @@
         {#if totalTargetCount > 0}
           <div class="grid grid-cols-3 gap-1 p-1 rounded-xl" style="background: var(--bg-subtle); border: 1px solid var(--border-subtle);">
             {#each [['all', '全部'], ['habit', `习惯 (${activeHabits.length})`], ['task', `任务 (${openTasks.length})`]] as [k, lbl]}
-              {@const active = targetTab === k}
+              {const active = $derived(targetTab === k)}
               <button
                 type="button"
                 class="h-7.5 rounded-lg text-[12px] font-medium cursor-pointer transition-colors"
@@ -274,10 +272,10 @@
             <div class="space-y-1.5">
               <div class="text-[11px] font-medium px-1" style="color: var(--text-muted);">习惯打卡</div>
               {#each filteredHabits as h (h.id)}
-                {@const key = `habit:${h.id}`}
-                {@const active = selectedTargetKey === key}
-                {@const done = habitHit(h, todayKey)}
-                {@const streak = habitStreak(h, today)}
+                {const key = $derived(`habit:${h.id}`)}
+                {const active = $derived(selectedTargetKey === key)}
+                {const done = $derived(habitHit(h, todayKey))}
+                {const streak = $derived(habitStreak(h, today))}
                 <button
                   type="button"
                   class="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left cursor-pointer transition-all"
@@ -327,10 +325,10 @@
             <div class="space-y-1.5">
               <div class="text-[11px] font-medium px-1" style="color: var(--text-muted);">未完成任务</div>
               {#each filteredTasks as t (t.id)}
-                {@const key = `task:${t.id}`}
-                {@const active = selectedTargetKey === key}
-                {@const span = humanTaskSpan(t)}
-                {@const prio = taskPriority(t)}
+                {const key = $derived(`task:${t.id}`)}
+                {const active = $derived(selectedTargetKey === key)}
+                {const span = $derived(humanTaskSpan(t))}
+                {const prio = $derived(taskPriority(t))}
                 <button
                   type="button"
                   class="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left cursor-pointer transition-all"
@@ -567,7 +565,7 @@
         <div class="space-y-3">
           <div class="grid grid-cols-3 gap-1 p-1 rounded-xl" style="background: var(--bg-subtle); border: 1px solid var(--border-subtle);">
             {#each [['countdown', '倒计时'], ['stopwatch', '正计时'], ['break', '短休']] as [m, lbl]}
-              {@const active = idleMode === m}
+              {const active = $derived(idleMode === m)}
               <button
                 type="button"
                 class="h-8 rounded-lg text-[12.5px] font-medium cursor-pointer transition-colors"
@@ -585,7 +583,7 @@
           {#if idleMode === 'countdown'}
             <div class="grid grid-cols-4 gap-1.5">
               {#each [15, 25, 45, 60] as m}
-                {@const active = customMins === m}
+                {const active = $derived(customMins === m)}
                 <button
                   type="button"
                   class="h-8.5 rounded-lg text-[12.5px] font-mono-num font-medium transition-colors cursor-pointer"
@@ -655,7 +653,7 @@
           {:else}
             <div class="grid grid-cols-3 gap-1.5">
               {#each [5, 10, 15] as m}
-                {@const active = breakMins === m}
+                {const active = $derived(breakMins === m)}
                 <button
                   type="button"
                   class="h-8.5 rounded-lg text-[12.5px] font-mono-num font-medium transition-colors cursor-pointer"

@@ -8,14 +8,13 @@
     taskPriority,
     taskStage,
     taskTags,
-    todayDate,
     toDateStr,
     type TaskStage,
   } from '../lib/date';
   import { matchQuery } from '../lib/search';
   import type { Task } from '../lib/types';
 
-  const today = $derived(todayDate());
+  const today = $derived(app.todayDate);
 
   const columns: Array<{ id: TaskStage; label: string; color: string; canAdd: boolean }> = [
     { id: 'overdue', label: '逾期', color: 'var(--danger)', canAdd: false },
@@ -155,8 +154,8 @@
   <div class="md:hidden px-4 pb-2.5 shrink-0">
     <div class="grid grid-cols-4 gap-1 p-1 rounded-xl" style="background: var(--bg-subtle); border: 1px solid var(--border-subtle);">
       {#each columns as col (col.id)}
-        {@const active = mobileStage === col.id}
-        {@const cnt = tasksIn(col.id).length}
+        {const active = $derived(mobileStage === col.id)}
+        {const cnt = $derived(tasksIn(col.id).length)}
         <button
           type="button"
           class="h-8.5 px-1 rounded-lg text-[11.5px] font-medium flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
@@ -176,16 +175,17 @@
   <!-- Mobile Single Active Column -->
   <div class="md:hidden flex-1 overflow-y-auto px-4 pb-5 space-y-2.5">
     {#each tasksIn(mobileStage) as t (t.id)}
-      {@const prio = taskPriority(t)}
-      {@const tags = taskTags(t)}
-      {@const span = humanTaskSpan(t)}
-      {@const proj = projectOf(t)}
-      {@const rep = repeatLabel(t.repeat, t.repeat_extra)}
-      {@const subDone = t.subtasks.filter((s) => s.done).length}
+      {const prio = $derived(taskPriority(t))}
+      {const tags = $derived(taskTags(t))}
+      {const span = $derived(humanTaskSpan(t))}
+      {const proj = $derived(projectOf(t))}
+      {const rep = $derived(repeatLabel(t.repeat, t.repeat_extra))}
+      {const subDone = $derived(t.subtasks.filter((s) => s.done).length)}
       <div class="surface-card p-3.5 space-y-2">
         <div class="flex items-start gap-2.5">
           <button
             type="button"
+            aria-label="完成任务"
             class="w-5 h-5 mt-0.5 rounded-[5px] flex items-center justify-center shrink-0 cursor-pointer"
             style="border: 1.5px solid {prio === '高' ? 'var(--danger)' : prio === '中' ? 'var(--warning)' : 'var(--border-strong)'};"
             onclick={() => app.toggleTask(t.id)}
@@ -267,8 +267,8 @@
   <div class="hidden md:block flex-1 overflow-x-auto px-6 pb-5 pt-1">
     <div class="grid grid-cols-4 gap-3.5 h-full min-w-[760px]">
       {#each columns as col (col.id)}
-        {@const items = tasksIn(col.id)}
-        {@const isDropTarget = dragOverStage === col.id && dragTask && dragTask.fromStage !== col.id && col.id !== 'overdue'}
+        {const items = $derived(tasksIn(col.id))}
+        {const isDropTarget = $derived(dragOverStage === col.id && dragTask && dragTask.fromStage !== col.id && col.id !== 'overdue')}
         <div
           class="flex flex-col h-full rounded-xl border overflow-hidden transition-colors"
           style="
@@ -302,14 +302,15 @@
           <!-- Independently Scrollable Cards -->
           <div class="flex-1 overflow-y-auto p-2.5 space-y-2">
             {#each items as t (t.id)}
-              {@const prio = taskPriority(t)}
-              {@const tags = taskTags(t)}
-              {@const span = humanTaskSpan(t)}
-              {@const proj = projectOf(t)}
-              {@const rep = repeatLabel(t.repeat, t.repeat_extra)}
-              {@const subDone = t.subtasks.filter((s) => s.done).length}
+              {const prio = $derived(taskPriority(t))}
+              {const tags = $derived(taskTags(t))}
+              {const span = $derived(humanTaskSpan(t))}
+              {const proj = $derived(projectOf(t))}
+              {const rep = $derived(repeatLabel(t.repeat, t.repeat_extra))}
+              {const subDone = $derived(t.subtasks.filter((s) => s.done).length)}
 
               <div
+                role="listitem"
                 class="surface-card group p-3 space-y-2 cursor-grab active:cursor-grabbing transition-all hover:border-white/20"
                 draggable="true"
                 ondragstart={() => (dragTask = { id: t.id, fromStage: col.id })}

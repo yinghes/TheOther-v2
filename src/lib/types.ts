@@ -29,6 +29,7 @@ export interface Project {
   name: string;
   color: string;
   order: number;
+  updated?: number;
 }
 
 export interface SubTask {
@@ -45,6 +46,7 @@ export type RepeatExtra =
 
 export interface Task {
   id: number;
+  uid?: string;
   title: string;
   notes: string;
   done: boolean;
@@ -65,9 +67,11 @@ export interface Task {
 
 export interface Habit {
   id: number;
+  uid?: string;
   name: string;
   marks: string[];
   created: number;
+  updated?: number;
   archived: boolean;
   ended: string | null;
   order: number;
@@ -88,6 +92,7 @@ export interface FocusSession {
   mode: 'countdown' | 'stopwatch' | 'break' | string;
   target_kind: 'habit' | 'task' | 'free' | string;
   target_id: number | null;
+  target_uid?: string | null;
   target_title: string;
 }
 
@@ -133,6 +138,8 @@ export interface StoreData {
   prefs: Prefs;
   projects: Project[];
   focus_sessions: FocusSession[];
+  tombstones?: Record<string, number>;
+  archived_focus_mins?: number;
 }
 
 export type LoadState =

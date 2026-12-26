@@ -1,13 +1,16 @@
 {
   "name": "theother-v2",
   "private": true,
-  "version": "2.0.2",
+  "version": "2.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "bump": "node scripts/bump-version.mjs",
     "tauri": "tauri"
   },
   "dependencies": {
@@ -37,6 +40,7 @@
     "svelte-check": "^4.1.6",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.8.3",
-    "vite": "^8.4.6"
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   }
 }

@@ -1,6 +1,6 @@
 import { api, isCapacitorNative, syncMobileStatusBar } from './api';
 import { playFocusChime } from './sound';
-import { taskTags } from './date';
+import { parseDateStr, taskTags, todayDate, todayStr } from './date';
 import type {
   ContextMenuItem,
   FocusCompletedEvent,
@@ -39,6 +39,7 @@ function detectInitialMobile(): boolean {
 class AppStore {
   loaded = $state(false);
   isMobile = $state(detectInitialMobile());
+  todayKey = $state(todayStr());
   payload = $state<FullStatePayload | null>(null);
 
   // Active navigation & filters
@@ -60,6 +61,20 @@ class AppStore {
 
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private toastSeq = 0;
+
+  get todayDate(): Date {
+    return parseDateStr(this.todayKey) ?? todayDate();
+  }
+
+  syncToday = () => {
+    const nowKey = todayStr();
+    if (nowKey !== this.todayKey) {
+      this.todayKey = nowKey;
+      if (this.loaded) {
+        this.refresh().catch(() => {});
+      }
+    }
+  };
 
   // Derived shortcuts
   get data(): StoreData | null {
@@ -102,6 +117,14 @@ class AppStore {
       };
       syncMobile();
       mq.addEventListener('change', syncMobile);
+
+      // Keep reactive `todayKey` fresh across midnight / tray standby / phone lock
+      this.syncToday();
+      setInterval(this.syncToday, 30_000);
+      window.addEventListener('focus', this.syncToday);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') this.syncToday();
+      });
     }
 
     const state = await api.getState();

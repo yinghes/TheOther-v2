@@ -1,5 +1,5 @@
 import { registerPlugin } from '@capacitor/core';
-import { isCapacitorNative, isTauri } from './api';
+import { api, isCapacitorNative, isTauri } from './api';
 import { app } from './store.svelte';
 
 export const GITHUB_OWNER = 'yinghes';
@@ -13,6 +13,7 @@ const LIST_RELEASES_API = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB
 const KEY_AUTO_CHECK = 'theother_updater_auto_check';
 const KEY_SKIPPED_VER = 'theother_updater_skipped_version';
 const KEY_LAST_CHECK = 'theother_updater_last_check';
+const KEY_PROXY_PREFIX = 'theother_updater_proxy_prefix';
 const AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
 interface AppUpdaterNative {
@@ -34,7 +35,7 @@ interface AppUpdaterNative {
 
 const AndroidUpdater = registerPlugin<AppUpdaterNative>('AppUpdater');
 
-interface GitHubAsset {
+export interface GitHubAsset {
   name: string;
   size: number;
   browser_download_url: string;
@@ -65,7 +66,10 @@ export interface ReleaseInfo {
   htmlUrl: string;
   prerelease: boolean;
   asset: ReleaseAsset | null;
+  allPlatformAssets?: ReleaseAsset[];
 }
+
+export type InstallMode = 'portable' | 'installed' | 'android' | 'web';
 
 export type UpdateStatus =
   | 'idle'
@@ -107,6 +111,31 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+export function normalizeProxyPrefix(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const withoutProto = trimmed.replace(/^https?:\/\//i, '').replace(/^\/+/, '');
+  if (!withoutProto) return '';
+  const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${withoutProto}`;
+  return `${withProto.replace(/\/+$/, '')}/`;
+}
+
+/**
+ * Wraps GitHub release download URLs with a user-configured mirror/proxy prefix.
+ * Leaves non-GitHub URLs untouched and avoids double-wrapping if already prefixed.
+ */
+export function applyDownloadProxy(url: string, prefix: string): string {
+  const norm = normalizeProxyPrefix(prefix);
+  if (!norm) return url;
+  if (url.startsWith(norm)) return url;
+  const isGithubDownload =
+    /^https:\/\/github\.com\//i.test(url) ||
+    /^https:\/\/objects\.githubusercontent\.com\//i.test(url) ||
+    /^https:\/\/release-assets\.githubusercontent\.com\//i.test(url);
+  if (!isGithubDownload) return url;
+  return `${norm}${url}`;
+}
+
 function readStorage(key: string): string | null {
   try {
     return localStorage.getItem(key);
@@ -124,26 +153,64 @@ function writeStorage(key: string, val: string | null) {
   }
 }
 
-function pickAssetForPlatform(assets: GitHubAsset[] | undefined): ReleaseAsset | null {
+function detectInitialInstallMode(): InstallMode {
+  if (isCapacitorNative()) return 'android';
+  if (isTauri()) return 'portable';
+  return 'web';
+}
+
+function isSetupExeName(lower: string): boolean {
+  return lower.endsWith('.exe') && (lower.includes('setup') || lower.includes('installer'));
+}
+
+function isPortableExeName(lower: string): boolean {
+  return (
+    lower.endsWith('.exe') &&
+    !lower.includes('setup') &&
+    !lower.includes('installer') &&
+    !lower.includes('arm')
+  );
+}
+
+export function pickAssetForPlatform(
+  assets: GitHubAsset[] | undefined,
+  installMode: InstallMode = detectInitialInstallMode(),
+  preferMobileWeb = false
+): ReleaseAsset | null {
   if (!assets?.length) return null;
   const pick = (pred: (lower: string) => boolean) =>
     assets.find((a) => pred(a.name.toLowerCase()));
 
   let chosen: GitHubAsset | undefined;
-  if (isCapacitorNative()) {
+  if (installMode === 'android') {
     chosen =
       pick((n) => n.endsWith('.apk') && n.includes('theother')) ??
       pick((n) => n.endsWith('.apk'));
-  } else if (isTauri()) {
+  } else if (installMode === 'installed') {
+    chosen =
+      pick((n) => isSetupExeName(n) && !n.includes('arm')) ??
+      pick((n) => n.endsWith('.msi') && !n.includes('arm')) ??
+      pick((n) => isSetupExeName(n)) ??
+      pick((n) => n.endsWith('.msi')) ??
+      pick((n) => n === 'theother.exe') ??
+      pick((n) => isPortableExeName(n)) ??
+      pick((n) => n.endsWith('.exe'));
+  } else if (installMode === 'portable') {
     chosen =
       pick((n) => n === 'theother.exe') ??
-      pick((n) => n.endsWith('.exe') && !n.includes('arm')) ??
+      pick((n) => isPortableExeName(n)) ??
+      pick((n) => n.endsWith('.exe') && !n.includes('setup') && !n.includes('installer')) ??
+      pick((n) => isSetupExeName(n) && !n.includes('arm')) ??
+      pick((n) => n.endsWith('.msi') && !n.includes('arm')) ??
       pick((n) => n.endsWith('.msi')) ??
       pick((n) => n.endsWith('.exe'));
-  } else if (app.isMobile) {
+  } else if (preferMobileWeb) {
     chosen = pick((n) => n.endsWith('.apk')) ?? assets[0];
   } else {
-    chosen = pick((n) => n.endsWith('.exe') || n.endsWith('.msi')) ?? assets[0];
+    chosen =
+      pick((n) => n === 'theother.exe') ??
+      pick((n) => n.endsWith('.exe') || n.endsWith('.msi')) ??
+      assets[0];
   }
 
   if (!chosen) return null;
@@ -152,6 +219,27 @@ function pickAssetForPlatform(assets: GitHubAsset[] | undefined): ReleaseAsset |
     url: chosen.browser_download_url,
     size: chosen.size || 0,
   };
+}
+
+function collectPlatformAssets(
+  assets: GitHubAsset[] | undefined,
+  installMode: InstallMode,
+  preferMobileWeb: boolean
+): ReleaseAsset[] {
+  if (!assets?.length) return [];
+  const filtered = assets.filter((a) => {
+    const n = a.name.toLowerCase();
+    if (installMode === 'android' || (installMode === 'web' && preferMobileWeb)) {
+      return n.endsWith('.apk');
+    }
+    return n.endsWith('.exe') || n.endsWith('.msi');
+  });
+  const list = filtered.length > 0 ? filtered : assets;
+  return list.map((a) => ({
+    name: a.name,
+    url: a.browser_download_url,
+    size: a.size || 0,
+  }));
 }
 
 class UpdaterStore {
@@ -166,6 +254,9 @@ class UpdaterStore {
   lastCheckedAt = $state<number | null>(
     readStorage(KEY_LAST_CHECK) ? Number(readStorage(KEY_LAST_CHECK)) : null
   );
+  proxyPrefix = $state<string>(normalizeProxyPrefix(readStorage(KEY_PROXY_PREFIX) ?? ''));
+  installMode = $state<InstallMode>(detectInitialInstallMode());
+  lastDownloadUsedProxy = $state(false);
 
   modalOpen = $state(false);
   bannerDismissed = $state(false);
@@ -183,13 +274,19 @@ class UpdaterStore {
 
   get platformLabel(): string {
     if (isCapacitorNative()) return 'Android';
-    if (isTauri()) return 'Windows';
+    if (isTauri()) return this.installMode === 'installed' ? 'Windows 安装版' : 'Windows 便携版';
     return 'Web 预览';
   }
 
   get hasUpdate(): boolean {
     if (!this.latest) return false;
     return compareVersions(this.latest.version, this.currentVersion) > 0;
+  }
+
+  get alternateAssets(): ReleaseAsset[] {
+    if (!this.latest?.allPlatformAssets?.length) return [];
+    const primary = this.latest.asset?.name;
+    return this.latest.allPlatformAssets.filter((a) => a.name !== primary);
   }
 
   get showUpdateBanner(): boolean {
@@ -206,9 +303,27 @@ class UpdaterStore {
     writeStorage(KEY_AUTO_CHECK, enabled ? '1' : '0');
   }
 
+  setProxyPrefix(raw: string) {
+    const normalized = normalizeProxyPrefix(raw);
+    this.proxyPrefix = normalized;
+    writeStorage(KEY_PROXY_PREFIX, normalized || null);
+  }
+
+  private async syncInstallMode() {
+    if (isCapacitorNative()) {
+      this.installMode = 'android';
+    } else if (isTauri()) {
+      this.installMode = await api.getInstallMode();
+    } else {
+      this.installMode = 'web';
+    }
+  }
+
   async initAutoCheck() {
     if (this.initialized) return;
     this.initialized = true;
+
+    await this.syncInstallMode();
 
     if (isCapacitorNative()) {
       try {
@@ -261,12 +376,14 @@ class UpdaterStore {
     this.errorMessage = null;
     this.infoMessage = null;
 
+    await this.syncInstallMode();
+
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 12000);
 
     try {
       const headers = { Accept: 'application/vnd.github+json' };
-      let resp = await fetch(LATEST_RELEASE_API, { headers, signal: controller.signal });
+      const resp = await fetch(LATEST_RELEASE_API, { headers, signal: controller.signal });
       let rel: GitHubRelease | null = null;
 
       if (resp.status === 404) {
@@ -311,7 +428,8 @@ class UpdaterStore {
         publishedAt: rel.published_at ?? null,
         htmlUrl: rel.html_url || RELEASES_URL,
         prerelease: Boolean(rel.prerelease),
-        asset: pickAssetForPlatform(rel.assets),
+        asset: pickAssetForPlatform(rel.assets, this.installMode, app.isMobile),
+        allPlatformAssets: collectPlatformAssets(rel.assets, this.installMode, app.isMobile),
       };
       this.latest = info;
 
@@ -363,29 +481,35 @@ class UpdaterStore {
     }
   }
 
-  async startDownloadAndInstall() {
+  async startDownloadAndInstall(options?: { bypassProxy?: boolean; asset?: ReleaseAsset }) {
     const info = this.latest;
     if (!info) return;
-    if (!info.asset) {
+    const targetAsset = options?.asset ?? info.asset;
+    if (!targetAsset) {
       await this.openReleasesPage();
       return;
     }
 
     // If Android already downloaded this APK and only needed permission, install immediately
-    if (isCapacitorNative() && this.downloadedPath) {
+    if (isCapacitorNative() && this.downloadedPath && !options?.asset && !options?.bypassProxy) {
       await this.installDownloadedApk();
       return;
     }
 
+    const downloadUrl = options?.bypassProxy
+      ? targetAsset.url
+      : applyDownloadProxy(targetAsset.url, this.proxyPrefix);
+    this.lastDownloadUsedProxy = downloadUrl !== targetAsset.url;
+
     if (!isCapacitorNative() && !isTauri()) {
-      await this.openExternalUrl(info.asset.url);
+      await this.openExternalUrl(downloadUrl);
       return;
     }
 
     this.status = 'downloading';
     this.errorMessage = null;
     this.needInstallPermission = false;
-    this.progress = { percent: 0, downloaded: 0, total: info.asset.size };
+    this.progress = { percent: 0, downloaded: 0, total: targetAsset.size };
 
     try {
       if (isCapacitorNative()) {
@@ -393,14 +517,14 @@ class UpdaterStore {
           this.progress = {
             percent: p.percent,
             downloaded: p.downloaded,
-            total: p.total || info.asset?.size || 0,
+            total: p.total || targetAsset.size || 0,
           };
         });
         this.activeUnlisten = () => handle.remove();
 
         const res = await AndroidUpdater.downloadApk({
-          url: info.asset.url,
-          fileName: info.asset.name,
+          url: downloadUrl,
+          fileName: targetAsset.name,
         });
         await this.cleanupListener();
         this.downloadedPath = res.filePath;
@@ -415,15 +539,15 @@ class UpdaterStore {
             this.progress = {
               percent: ev.payload.percent,
               downloaded: ev.payload.downloaded,
-              total: ev.payload.total || info.asset?.size || 0,
+              total: ev.payload.total || targetAsset.size || 0,
             };
           }
         );
         this.activeUnlisten = unlisten;
 
         const outcome = await invoke<{ status: string; path: string }>('download_and_install_update', {
-          url: info.asset.url,
-          fileName: info.asset.name,
+          url: downloadUrl,
+          fileName: targetAsset.name,
         });
         await this.cleanupListener();
 
@@ -453,6 +577,11 @@ class UpdaterStore {
         app.showToast(raw, false, 'error');
       }
     }
+  }
+
+  async retryDirectDownload() {
+    this.downloadedPath = null;
+    await this.startDownloadAndInstall({ bypassProxy: true });
   }
 
   async installDownloadedApk() {

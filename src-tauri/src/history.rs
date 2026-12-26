@@ -2,6 +2,8 @@
 //! Every single mutation (edits, drags, Kanban restage, calendar reschedule, recurrence,
 //! check-ins, imports, deletes) is 100% losslessly undoable and redoable.
 
+use std::collections::BTreeMap;
+
 use serde::Serialize;
 
 use crate::model::{Data, FocusSession, Habit, Project, Task};
@@ -14,6 +16,8 @@ pub struct Snapshot {
     pub habits: Vec<Habit>,
     pub projects: Vec<Project>,
     pub focus_sessions: Vec<FocusSession>,
+    pub tombstones: BTreeMap<String, i64>,
+    pub archived_focus_mins: u32,
     pub next_id: u64,
     pub next_habit_id: u64,
 }
@@ -25,6 +29,8 @@ impl Snapshot {
             habits: d.habits.clone(),
             projects: d.projects.clone(),
             focus_sessions: d.focus_sessions.clone(),
+            tombstones: d.tombstones.clone(),
+            archived_focus_mins: d.archived_focus_mins,
             next_id: d.next_id,
             next_habit_id: d.next_habit_id,
         }
@@ -35,6 +41,8 @@ impl Snapshot {
         d.habits = self.habits.clone();
         d.projects = self.projects.clone();
         d.focus_sessions = self.focus_sessions.clone();
+        d.tombstones = self.tombstones.clone();
+        d.archived_focus_mins = self.archived_focus_mins;
         d.next_id = self.next_id;
         d.next_habit_id = self.next_habit_id;
     }
@@ -129,5 +137,31 @@ mod tests {
         let redone = hist.redo(&mut data);
         assert_eq!(redone.as_deref(), Some("新建任务"));
         assert_eq!(data.tasks.len(), 1);
+    }
+
+    #[test]
+    fn undo_and_redo_restore_tombstones_and_archived_focus_mins() {
+        let mut data = Data::default();
+        let mut hist = History::default();
+        let t = Task::new(1, "Keep me", 1.0);
+        let uid = t.uid.clone();
+        data.tasks.push(t);
+        data.archived_focus_mins = 45;
+
+        let snap = Snapshot::from_data(&data);
+        data.tasks.clear();
+        data.tombstones.insert(uid.clone(), 1_700_000_000_000);
+        data.archived_focus_mins = 70;
+        hist.push("删除任务", snap);
+
+        hist.undo(&mut data);
+        assert_eq!(data.tasks.len(), 1);
+        assert!(!data.tombstones.contains_key(&uid));
+        assert_eq!(data.archived_focus_mins, 45);
+
+        hist.redo(&mut data);
+        assert!(data.tasks.is_empty());
+        assert!(data.tombstones.contains_key(&uid));
+        assert_eq!(data.archived_focus_mins, 70);
     }
 }

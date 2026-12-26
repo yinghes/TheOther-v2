@@ -32,6 +32,22 @@ export function parseDateStr(s: string | null | undefined): Date | null {
   return d;
 }
 
+export function parseHHMM(s: string | null | undefined): [number, number] | null {
+  if (!s) return null;
+  const m = /^(\d{1,2}):(\d{2})$/.exec(s.trim());
+  if (!m) return null;
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  if (hh >= 0 && hh < 24 && mm >= 0 && mm < 60) return [hh, mm];
+  return null;
+}
+
+export function formatDateTimeShort(ms: number): string {
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getMonth() + 1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
 export function addDays(d: Date, delta: number): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + delta);
 }

@@ -8,7 +8,6 @@
     habitIsSkipped,
     habitStreak,
     habitTotalFocus,
-    todayStr,
   } from '../lib/date';
 
   let name = $state('');
@@ -23,7 +22,7 @@
   let editingHabit = $derived(
     drawer?.mode === 'edit' ? app.habits.find((h) => h.id === drawer.id) ?? null : null
   );
-  const todayKey = $derived(todayStr());
+  const todayKey = $derived(app.todayKey);
 
   $effect(() => {
     const d = app.habitDrawer;
@@ -153,7 +152,7 @@
               <div class="text-[11.5px] mb-1.5" style="color: var(--text-muted);">每周目标天数（0 = 每天）</div>
               <div class="grid grid-cols-8 gap-1">
                 {#each [0, 1, 2, 3, 4, 5, 6, 7] as n}
-                  {@const active = weekly === n}
+                  {const active = $derived(weekly === n)}
                   <button
                     type="button"
                     class="h-8 rounded-md text-[12px] font-mono-num cursor-pointer transition-colors"
@@ -173,8 +172,8 @@
               <div class="text-[11.5px] mb-1.5" style="color: var(--text-muted);">未勾选的日期视为固定休息日，不会中断连续天数</div>
               <div class="grid grid-cols-7 gap-1.5">
                 {#each WEEKDAY_CN as wd, i}
-                  {@const dayNum = i + 1}
-                  {@const active = scheduleDays.includes(dayNum)}
+                  {const dayNum = $derived(i + 1)}
+                  {const active = $derived(scheduleDays.includes(dayNum))}
                   <button
                     type="button"
                     class="h-9 rounded-lg text-[12.5px] font-medium cursor-pointer transition-colors"
@@ -197,7 +196,7 @@
           <div class="text-[12px] font-medium" style="color: var(--text-secondary);">每日目标次数</div>
           <div class="flex items-center gap-1.5 flex-wrap">
             {#each [1, 2, 3, 5, 8] as cnt}
-              {@const active = dailyTarget === cnt}
+              {const active = $derived(dailyTarget === cnt)}
               <button
                 type="button"
                 class="h-8 px-3 rounded-lg text-[12.5px] font-mono-num cursor-pointer transition-colors"
@@ -247,7 +246,7 @@
 
           <div class="space-y-2 pt-2 border-t" style="border-color: var(--border-subtle);">
             {#if !editingHabit.archived}
-              {@const skipped = habitIsSkipped(editingHabit, todayKey)}
+              {const skipped = $derived(habitIsSkipped(editingHabit, todayKey))}
               <button
                 type="button"
                 class="w-full btn-outline h-9 px-3 text-[12.5px] flex items-center justify-between cursor-pointer"

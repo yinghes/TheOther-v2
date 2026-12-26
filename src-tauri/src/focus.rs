@@ -358,7 +358,7 @@ fn finalize_session(
         0
     };
 
-    let session = FocusSession {
+    let mut session = FocusSession {
         id: Uuid::new_v4().to_string(),
         started_at: started_ms,
         ended_at: now_ms(),
@@ -366,6 +366,7 @@ fn finalize_session(
         mode: mode.as_str().into(),
         target_kind: target.kind.clone(),
         target_id: target.id,
+        target_uid: None,
         target_title: target.title.clone(),
     };
 
@@ -378,28 +379,29 @@ fn finalize_session(
             match (target.kind.as_str(), target.id) {
                 ("habit", Some(hid)) => {
                     if let Some(h) = s.data.habits.iter_mut().find(|x| x.id == hid) {
+                        session.target_uid = Some(h.uid.clone());
                         h.add_focus_mins(d, mins);
                         if !h.hit(d) {
                             h.step_count(d, 1);
                             auto_checked_habit = true;
                         }
+                        h.updated = now_ms();
                     }
                 }
                 ("task", Some(tid)) => {
                     if let Some(t) = s.data.tasks.iter_mut().find(|x| x.id == tid) {
+                        session.target_uid = Some(t.uid.clone());
                         t.focus_mins = t.focus_mins.saturating_add(mins);
                         t.updated = now_ms();
                     }
                 }
                 _ => {}
             }
-            s.data.focus_sessions.push(session.clone());
-            // Cap stored sessions to latest 2000 for snappy startup
-            if s.data.focus_sessions.len() > 2000 {
-                let excess = s.data.focus_sessions.len() - 2000;
-                s.data.focus_sessions.drain(0..excess);
+            // Cap stored sessions to latest 2000 while preserving drained duration in archived_focus_mins
+            s.data.push_focus_session(session.clone());
+            if let Err(e) = s.save() {
+                s.last_error = Some(e);
             }
-            let _ = s.save();
         }
         let _ = app.emit("store:updated", ());
     }
@@ -508,7 +510,9 @@ fn check_reminders(
                 }
             }
             if store_changed {
-                let _ = s.save();
+                if let Err(e) = s.save() {
+                    s.last_error = Some(e);
+                }
             }
         }
     }

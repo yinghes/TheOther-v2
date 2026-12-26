@@ -1,6 +1,6 @@
 [package]
 name = "theother-v2"
-version = "2.0.2"
+version = "2.1.0"
 description = "The Other — 习惯打卡与极简待办"
 authors = ["yinghes"]
 edition = "2021"

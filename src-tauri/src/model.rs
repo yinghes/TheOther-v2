@@ -1,7 +1,7 @@
 //! Core data model & atomic persistence layer for The Other v2.
-//! 100% backwards-compatible with v1 Schema 5 `%APPDATA%\TheOther\store.json`.
+//! Schema 6 with one-way upgrade from v1/v5 `%APPDATA%\TheOther\store.json`.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -9,9 +9,11 @@ use std::path::{Path, PathBuf};
 use chrono::{Datelike, Days, Local, NaiveDate, Weekday};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use uuid::Uuid;
 
 pub type TaskId = u64;
-pub const CURRENT_SCHEMA: u32 = 5;
+pub const CURRENT_SCHEMA: u32 = 6;
+pub const MAX_FOCUS_SESSIONS: usize = 2000;
 const ORDER_EPS: f64 = 1e-6;
 
 // ───────────────────────────── Time Helpers ─────────────────────────────
@@ -119,6 +121,8 @@ pub struct Project {
     pub color: String,
     #[serde(default)]
     pub order: f64,
+    #[serde(default)]
+    pub updated: i64,
 }
 
 fn default_project_color() -> String {
@@ -211,6 +215,8 @@ impl RepeatExtra {
 pub struct Task {
     pub id: TaskId,
     #[serde(default)]
+    pub uid: String,
+    #[serde(default)]
     pub title: String,
     #[serde(default)]
     pub notes: String,
@@ -250,6 +256,7 @@ impl Task {
         let now = now_ms();
         Task {
             id,
+            uid: Uuid::new_v4().to_string(),
             title: title.to_string(),
             notes: String::new(),
             done: false,
@@ -355,6 +362,7 @@ impl Task {
         let now = now_ms();
         let mut next = self.clone();
         next.id = next_id;
+        next.uid = Uuid::new_v4().to_string();
         next.done = false;
         next.created = now;
         next.updated = now;
@@ -378,11 +386,15 @@ impl Task {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Habit {
     pub id: u64,
+    #[serde(default)]
+    pub uid: String,
     pub name: String,
     #[serde(default)]
     pub marks: Vec<String>,
     #[serde(default)]
     pub created: i64,
+    #[serde(default)]
+    pub updated: i64,
     #[serde(default)]
     pub archived: bool,
     #[serde(default)]
@@ -416,11 +428,14 @@ fn default_daily_target() -> u16 {
 
 impl Habit {
     pub fn new(id: u64, name: &str, order: f64) -> Self {
+        let now = now_ms();
         Habit {
             id,
+            uid: Uuid::new_v4().to_string(),
             name: name.to_string(),
             marks: Vec::new(),
-            created: now_ms(),
+            created: now,
+            updated: now,
             archived: false,
             ended: None,
             order,
@@ -449,6 +464,7 @@ impl Habit {
 
     pub fn toggle_skip(&mut self, d: NaiveDate) -> bool {
         let s = date_str(d);
+        self.updated = now_ms();
         if let Some(i) = self.skips.iter().position(|x| x == &s) {
             self.skips.remove(i);
             false
@@ -499,12 +515,14 @@ impl Habit {
         } else {
             self.marks.retain(|m| m != &t_str);
         }
+        self.updated = now_ms();
     }
 
     /// Toggles full completion on date `d`, keeping `counts` and `marks` strictly synchronized.
     pub fn toggle_day(&mut self, d: NaiveDate) -> bool {
         let s = date_str(d);
         let target = self.daily_target.max(1);
+        self.updated = now_ms();
         if let Some(i) = self.marks.iter().position(|m| m == &s) {
             self.marks.remove(i);
             self.counts.remove(&s);
@@ -540,6 +558,7 @@ impl Habit {
         } else {
             self.marks.retain(|m| m != &s);
         }
+        self.updated = now_ms();
         next
     }
 
@@ -550,6 +569,7 @@ impl Habit {
         } else {
             self.notes.insert(s, text.trim().to_string());
         }
+        self.updated = now_ms();
     }
 
     pub fn add_focus_mins(&mut self, d: NaiveDate, mins: u32) {
@@ -557,6 +577,7 @@ impl Habit {
             return;
         }
         *self.focus_mins.entry(date_str(d)).or_insert(0) += mins;
+        self.updated = now_ms();
     }
 
     #[allow(dead_code)]
@@ -567,11 +588,13 @@ impl Habit {
     pub fn end(&mut self, d: NaiveDate) {
         self.archived = true;
         self.ended = Some(date_str(d));
+        self.updated = now_ms();
     }
 
     pub fn resume(&mut self) {
         self.archived = false;
         self.ended = None;
+        self.updated = now_ms();
     }
 
     /// Current streak respecting `schedule_days` and `skips`.
@@ -645,6 +668,8 @@ pub struct FocusSession {
     pub target_kind: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target_id: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_uid: Option<String>,
     #[serde(default)]
     pub target_title: String,
 }
@@ -799,6 +824,28 @@ pub struct Data {
     pub projects: Vec<Project>,
     #[serde(default)]
     pub focus_sessions: Vec<FocusSession>,
+    // ── Schema 6 sync & history preservation fields ──
+    #[serde(default)]
+    pub tombstones: BTreeMap<String, i64>,
+    #[serde(default)]
+    pub archived_focus_mins: u32,
+}
+
+impl Data {
+    /// Appends a focus session and caps `focus_sessions` to `MAX_FOCUS_SESSIONS`,
+    /// preserving the duration of any drained oldest entries in `archived_focus_mins`.
+    pub fn push_focus_session(&mut self, session: FocusSession) {
+        self.focus_sessions.push(session);
+        if self.focus_sessions.len() > MAX_FOCUS_SESSIONS {
+            let excess = self.focus_sessions.len() - MAX_FOCUS_SESSIONS;
+            let drained_mins: u32 = self
+                .focus_sessions
+                .drain(0..excess)
+                .map(|s| s.duration_mins)
+                .fold(0u32, |acc, m| acc.saturating_add(m));
+            self.archived_focus_mins = self.archived_focus_mins.saturating_add(drained_mins);
+        }
+    }
 }
 
 fn d_schema() -> u32 {
@@ -822,6 +869,8 @@ impl Default for Data {
             prefs: Prefs::default(),
             projects: Vec::new(),
             focus_sessions: Vec::new(),
+            tombstones: BTreeMap::new(),
+            archived_focus_mins: 0,
         }
     }
 }
@@ -914,6 +963,7 @@ pub struct Store {
     pub load_state: LoadState,
     pub last_error: Option<String>,
     v1_backup_done: bool,
+    needs_v5_backup: bool,
 }
 
 impl Store {
@@ -927,6 +977,21 @@ impl Store {
             if bak_path.exists() {
                 if let Ok(raw) = fs::read_to_string(&bak_path) {
                     if let Ok(mut data) = serde_json::from_str::<Data>(&raw) {
+                        if data.schema > CURRENT_SCHEMA {
+                            let found = data.schema;
+                            return Store {
+                                data,
+                                path,
+                                blocked: true,
+                                load_state: LoadState::Newer {
+                                    found,
+                                    supported: CURRENT_SCHEMA,
+                                },
+                                last_error: Some("存档版本高于当前程序，已进入只读保护".into()),
+                                v1_backup_done: true,
+                                needs_v5_backup: false,
+                            };
+                        }
                         sanitize_data(&mut data);
                         return Store {
                             data,
@@ -939,6 +1004,7 @@ impl Store {
                             },
                             last_error: None,
                             v1_backup_done: true,
+                            needs_v5_backup: false,
                         };
                     }
                 }
@@ -952,6 +1018,7 @@ impl Store {
                 load_state: LoadState::Fresh,
                 last_error: None,
                 v1_backup_done: true,
+                needs_v5_backup: false,
             };
         }
 
@@ -970,23 +1037,26 @@ impl Store {
                     },
                     last_error: None,
                     v1_backup_done: true,
+                    needs_v5_backup: false,
                 };
             }
         };
 
         match serde_json::from_str::<Data>(&raw) {
             Ok(mut data) => {
-                if data.schema > CURRENT_SCHEMA {
+                let original_schema = data.schema;
+                if original_schema > CURRENT_SCHEMA {
                     return Store {
                         data,
                         path,
                         blocked: true,
                         load_state: LoadState::Newer {
-                            found: CURRENT_SCHEMA,
+                            found: original_schema,
                             supported: CURRENT_SCHEMA,
                         },
                         last_error: Some("存档版本高于当前程序，已进入只读保护".into()),
                         v1_backup_done: true,
+                        needs_v5_backup: false,
                     };
                 }
                 // Sync theme_mode cleanly if migrating from v1
@@ -999,6 +1069,7 @@ impl Store {
                 }
                 sanitize_data(&mut data);
                 let v1_bak = path.with_file_name("store.v1.bak");
+                let v5_bak = path.with_file_name("store.v5.bak");
                 Store {
                     data,
                     path,
@@ -1006,6 +1077,7 @@ impl Store {
                     load_state: LoadState::Loaded,
                     last_error: None,
                     v1_backup_done: v1_bak.exists(),
+                    needs_v5_backup: original_schema < CURRENT_SCHEMA && !v5_bak.exists(),
                 }
             }
             Err(err) => {
@@ -1013,19 +1085,22 @@ impl Store {
                 if bak_path.exists() {
                     if let Ok(bak_raw) = fs::read_to_string(&bak_path) {
                         if let Ok(mut data) = serde_json::from_str::<Data>(&bak_raw) {
-                            sanitize_data(&mut data);
-                            return Store {
-                                data,
-                                path,
-                                blocked: false,
-                                load_state: LoadState::Restored {
-                                    from_bak: bak_path.display().to_string(),
-                                    backup: backup.map(|p| p.display().to_string()),
-                                    detail: format!("主存档损坏（{}），已从备份恢复", err),
-                                },
-                                last_error: None,
-                                v1_backup_done: true,
-                            };
+                            if data.schema <= CURRENT_SCHEMA {
+                                sanitize_data(&mut data);
+                                return Store {
+                                    data,
+                                    path,
+                                    blocked: false,
+                                    load_state: LoadState::Restored {
+                                        from_bak: bak_path.display().to_string(),
+                                        backup: backup.map(|p| p.display().to_string()),
+                                        detail: format!("主存档损坏（{}），已从备份恢复", err),
+                                    },
+                                    last_error: None,
+                                    v1_backup_done: true,
+                                    needs_v5_backup: false,
+                                };
+                            }
                         }
                     }
                 }
@@ -1041,6 +1116,7 @@ impl Store {
                     },
                     last_error: None,
                     v1_backup_done: true,
+                    needs_v5_backup: false,
                 }
             }
         }
@@ -1061,6 +1137,14 @@ impl Store {
             }
             self.v1_backup_done = true;
         }
+        // One-time preservation backup of pre-Schema-6 store.json before migrating to Schema 6
+        if self.needs_v5_backup && self.path.exists() {
+            let v5_bak = self.path.with_file_name("store.v5.bak");
+            if !v5_bak.exists() {
+                let _ = fs::copy(&self.path, &v5_bak);
+            }
+            self.needs_v5_backup = false;
+        }
         self.data.schema = CURRENT_SCHEMA;
         let json = serde_json::to_string_pretty(&self.data)
             .map_err(|e| format!("序列化失败：{}", e))?;
@@ -1077,11 +1161,7 @@ impl Store {
         if self.path.exists() {
             let _ = fs::copy(&self.path, &bak);
         }
-        // On Windows, rename over existing file may fail if target exists, so handle fallback
-        if let Err(_) = fs::rename(&tmp, &self.path) {
-            fs::copy(&tmp, &self.path).map_err(|e| format!("替换存档失败：{}", e))?;
-            let _ = fs::remove_file(&tmp);
-        }
+        atomic_replace(&tmp, &self.path)?;
         self.last_error = None;
         Ok(())
     }
@@ -1151,12 +1231,83 @@ impl Store {
     }
 
     pub fn reorder_habits(&mut self, ordered_ids: &[u64]) {
+        let now = now_ms();
         for (idx, hid) in ordered_ids.iter().enumerate() {
             if let Some(h) = self.data.habits.iter_mut().find(|x| x.id == *hid) {
-                h.order = (idx + 1) as f64;
+                let next_order = (idx + 1) as f64;
+                if (h.order - next_order).abs() > f64::EPSILON {
+                    h.order = next_order;
+                    h.updated = now;
+                }
             }
         }
     }
+}
+
+#[cfg(target_os = "windows")]
+fn atomic_replace(src: &Path, dst: &Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use std::time::Duration;
+
+    const MOVEFILE_REPLACE_EXISTING: u32 = 0x1;
+    const MOVEFILE_WRITE_THROUGH: u32 = 0x8;
+    const ERROR_ACCESS_DENIED: i32 = 5;
+    const ERROR_SHARING_VIOLATION: i32 = 32;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn MoveFileExW(
+            lp_existing_file_name: *const u16,
+            lp_new_file_name: *const u16,
+            dw_flags: u32,
+        ) -> i32;
+    }
+
+    let src_w: Vec<u16> = src
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    let dst_w: Vec<u16> = dst
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+
+    let mut last_err = None;
+    for attempt in 0..3 {
+        let ok = unsafe {
+            MoveFileExW(
+                src_w.as_ptr(),
+                dst_w.as_ptr(),
+                MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
+            )
+        };
+        if ok != 0 {
+            return Ok(());
+        }
+        let err = std::io::Error::last_os_error();
+        let code = err.raw_os_error().unwrap_or_default();
+        last_err = Some(err);
+        if attempt < 2 && matches!(code, ERROR_ACCESS_DENIED | ERROR_SHARING_VIOLATION) {
+            std::thread::sleep(Duration::from_millis(25 * (attempt as u64 + 1)));
+            continue;
+        }
+        break;
+    }
+    let _ = fs::remove_file(src);
+    Err(format!(
+        "原子替换存档失败：{}",
+        last_err.map(|e| e.to_string()).unwrap_or_default()
+    ))
+}
+
+#[cfg(not(target_os = "windows"))]
+fn atomic_replace(src: &Path, dst: &Path) -> Result<(), String> {
+    fs::rename(src, dst).map_err(|e| {
+        let _ = fs::remove_file(src);
+        format!("替换存档失败：{}", e)
+    })
 }
 
 fn backup_corrupt(path: &Path) -> Option<PathBuf> {
@@ -1184,9 +1335,23 @@ pub fn sanitize_data(data: &mut Data) {
         data.next_habit_id = max_hid + 1;
     }
 
-    // Clean task dates, spans, due_time, project refs
+    // Clean task dates, spans, due_time, project refs, and ensure unique non-empty UIDs
     let proj_ids: HashSet<String> = data.projects.iter().map(|p| p.id.clone()).collect();
+    let mut seen_uids: HashSet<String> = HashSet::new();
+    let mut task_uid_by_id: HashMap<u64, String> = HashMap::new();
     for (idx, t) in data.tasks.iter_mut().enumerate() {
+        let clean_uid = t.uid.trim().to_string();
+        if clean_uid.is_empty() || !seen_uids.insert(clean_uid.clone()) {
+            let fresh = Uuid::new_v4().to_string();
+            seen_uids.insert(fresh.clone());
+            t.uid = fresh;
+        } else if t.uid != clean_uid {
+            t.uid = clean_uid;
+        }
+        task_uid_by_id.insert(t.id, t.uid.clone());
+        if t.updated == 0 && t.created > 0 {
+            t.updated = t.created;
+        }
         if t.order == 0.0 {
             t.order = (idx + 1) as f64;
         }
@@ -1228,8 +1393,21 @@ pub fn sanitize_data(data: &mut Data) {
         }
     }
 
-    // Clean habits
+    // Clean habits & ensure unique non-empty UIDs
+    let mut habit_uid_by_id: HashMap<u64, String> = HashMap::new();
     for (idx, h) in data.habits.iter_mut().enumerate() {
+        let clean_uid = h.uid.trim().to_string();
+        if clean_uid.is_empty() || !seen_uids.insert(clean_uid.clone()) {
+            let fresh = Uuid::new_v4().to_string();
+            seen_uids.insert(fresh.clone());
+            h.uid = fresh;
+        } else if h.uid != clean_uid {
+            h.uid = clean_uid;
+        }
+        habit_uid_by_id.insert(h.id, h.uid.clone());
+        if h.updated == 0 && h.created > 0 {
+            h.updated = h.created;
+        }
         if h.order == 0.0 {
             h.order = (idx + 1) as f64;
         }
@@ -1248,6 +1426,27 @@ pub fn sanitize_data(data: &mut Data) {
             h.ended = h.marks.last().cloned().or_else(|| Some(today_str()));
         }
     }
+
+    // Backfill FocusSession.target_uid when missing and target_id resolves
+    for sess in &mut data.focus_sessions {
+        let needs_backfill = sess
+            .target_uid
+            .as_deref()
+            .map(|u| u.trim().is_empty())
+            .unwrap_or(true);
+        if needs_backfill {
+            sess.target_uid = match (sess.target_kind.as_str(), sess.target_id) {
+                ("task", Some(tid)) => task_uid_by_id.get(&tid).cloned(),
+                ("habit", Some(hid)) => habit_uid_by_id.get(&hid).cloned(),
+                _ => None,
+            };
+        }
+    }
+
+    // Prune tombstones older than 90 days
+    let tombstone_cutoff = now_ms().saturating_sub(90 * 86_400_000);
+    data.tombstones
+        .retain(|k, ts| !k.trim().is_empty() && *ts >= tombstone_cutoff);
 
     // Normalize prefs
     if !matches!(
@@ -1334,5 +1533,133 @@ mod tests {
         assert!(!h.hit(today()));
         h.set_daily_target(2);
         assert!(h.hit(today())); // reconciled immediately!
+    }
+
+    #[test]
+    fn legacy_v5_migrates_to_schema_6_and_creates_v5_backup() {
+        let dir = std::env::temp_dir().join(format!("theother-test-v5-{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let store_path = dir.join("store.json");
+
+        let legacy_json = serde_json::json!({
+            "schema": 5,
+            "theme": "ink",
+            "next_id": 2,
+            "tasks": [
+                {
+                    "id": 1,
+                    "title": "Legacy Task",
+                    "notes": "",
+                    "done": false,
+                    "created": 1700000000000i64,
+                    "updated": 1700000000000i64,
+                    "order": 1.0
+                }
+            ],
+            "habits": [
+                {
+                    "id": 10,
+                    "name": "Morning Run",
+                    "marks": ["2026-12-01"],
+                    "created": 1700000000000i64,
+                    "order": 1.0
+                }
+            ],
+            "next_habit_id": 11,
+            "focus_sessions": [
+                {
+                    "id": "sess-1",
+                    "started_at": 1700000000000i64,
+                    "ended_at": 1700001500000i64,
+                    "duration_mins": 25,
+                    "mode": "countdown",
+                    "target_kind": "task",
+                    "target_id": 1,
+                    "target_title": "Legacy Task"
+                }
+            ]
+        });
+        fs::write(
+            &store_path,
+            serde_json::to_string_pretty(&legacy_json).unwrap(),
+        )
+        .unwrap();
+
+        let mut store = Store::load_at(store_path.clone());
+        assert_eq!(store.load_state, LoadState::Loaded);
+        assert_eq!(store.data.schema, CURRENT_SCHEMA);
+        assert!(!store.data.tasks[0].uid.is_empty());
+        assert!(!store.data.habits[0].uid.is_empty());
+        assert_eq!(
+            store.data.focus_sessions[0].target_uid.as_deref(),
+            Some(store.data.tasks[0].uid.as_str())
+        );
+
+        store.save().unwrap();
+        let v5_bak = dir.join("store.v5.bak");
+        assert!(v5_bak.exists(), "store.v5.bak should be created on first Schema 6 save");
+        let bak_val: Value =
+            serde_json::from_str(&fs::read_to_string(&v5_bak).unwrap()).unwrap();
+        assert_eq!(bak_val["schema"].as_u64(), Some(5));
+
+        let saved_val: Value =
+            serde_json::from_str(&fs::read_to_string(&store_path).unwrap()).unwrap();
+        assert_eq!(saved_val["schema"].as_u64(), Some(6));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn load_state_newer_reports_exact_found_schema() {
+        let dir = std::env::temp_dir().join(format!("theother-test-newer-{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let store_path = dir.join("store.json");
+        fs::write(&store_path, r#"{"schema": 99, "tasks": [], "habits": []}"#).unwrap();
+
+        let store = Store::load_at(store_path);
+        assert!(store.blocked);
+        assert_eq!(
+            store.load_state,
+            LoadState::Newer {
+                found: 99,
+                supported: CURRENT_SCHEMA
+            }
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn archived_focus_mins_accumulates_when_sessions_exceed_2000() {
+        let mut data = Data::default();
+        for i in 0..2005u32 {
+            data.push_focus_session(FocusSession {
+                id: format!("s-{}", i),
+                started_at: 1000 + i as i64,
+                ended_at: 2000 + i as i64,
+                duration_mins: (i % 10) + 1, // first 5 have mins: 1, 2, 3, 4, 5 -> sum 15
+                mode: "countdown".into(),
+                target_kind: "free".into(),
+                target_id: None,
+                target_uid: None,
+                target_title: "自由专注".into(),
+            });
+        }
+        assert_eq!(data.focus_sessions.len(), MAX_FOCUS_SESSIONS);
+        assert_eq!(data.archived_focus_mins, 1 + 2 + 3 + 4 + 5);
+        assert_eq!(data.focus_sessions[0].id, "s-5");
+    }
+
+    #[test]
+    fn sanitize_prunes_tombstones_older_than_90_days() {
+        let mut data = Data::default();
+        let now = now_ms();
+        data.tombstones
+            .insert("recent-uid".into(), now - 10 * 86_400_000);
+        data.tombstones
+            .insert("expired-uid".into(), now - 91 * 86_400_000);
+        sanitize_data(&mut data);
+        assert!(data.tombstones.contains_key("recent-uid"));
+        assert!(!data.tombstones.contains_key("expired-uid"));
     }
 }

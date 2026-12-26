@@ -116,17 +116,39 @@
       <!-- Asset Info Pill -->
       {#if info.asset}
         <div
-          class="rounded-xl px-3 py-2.5 flex items-center justify-between gap-2 text-[12.5px] shrink-0"
+          class="rounded-xl px-3 py-2.5 space-y-1.5 text-[12.5px] shrink-0"
           style="background: var(--bg-subtle); border: 1px solid var(--border-subtle);"
         >
-          <span class="flex items-center gap-2 min-w-0">
-            <Package class="w-4 h-4 shrink-0" style="color: var(--accent);" />
-            <span class="font-mono-num truncate">{info.asset.name}</span>
-          </span>
-          {#if info.asset.size > 0}
-            <span class="font-mono-num text-[11.5px] shrink-0" style="color: var(--text-muted);">
-              {formatBytes(info.asset.size)}
+          <div class="flex items-center justify-between gap-2">
+            <span class="flex items-center gap-2 min-w-0">
+              <Package class="w-4 h-4 shrink-0" style="color: var(--accent);" />
+              <span class="font-mono-num truncate">{info.asset.name}</span>
             </span>
+            {#if info.asset.size > 0}
+              <span class="font-mono-num text-[11.5px] shrink-0" style="color: var(--text-muted);">
+                {formatBytes(info.asset.size)}
+              </span>
+            {/if}
+          </div>
+          {#if updater.proxyPrefix}
+            <div class="text-[11px] font-mono-num truncate" style="color: var(--accent);">
+              下载代理：{updater.proxyPrefix}
+            </div>
+          {/if}
+          {#if updater.alternateAssets.length > 0 && updater.status !== 'downloading' && updater.status !== 'installing'}
+            <div class="flex items-center flex-wrap gap-1.5 pt-1 border-t" style="border-color: var(--border-subtle);">
+              <span class="text-[11px]" style="color: var(--text-muted);">其他包：</span>
+              {#each updater.alternateAssets as alt (alt.name)}
+                <button
+                  type="button"
+                  class="text-[11px] font-mono-num px-2 py-0.5 rounded-md cursor-pointer hover:underline"
+                  style="background: var(--bg-card); color: var(--text-secondary);"
+                  onclick={() => updater.startDownloadAndInstall({ asset: alt })}
+                >
+                  {alt.name}
+                </button>
+              {/each}
+            </div>
           {/if}
         </div>
       {/if}
@@ -194,11 +216,22 @@
       <!-- Info / Error Feedback -->
       {#if updater.status === 'error' && updater.errorMessage}
         <div
-          class="rounded-xl px-3 py-2.5 text-[12px] flex items-start gap-2 shrink-0"
+          class="rounded-xl px-3 py-2.5 text-[12px] flex flex-wrap items-center justify-between gap-2 shrink-0"
           style="background: var(--danger-soft); color: var(--danger);"
         >
-          <AlertTriangle class="w-4 h-4 shrink-0 mt-0.5" />
-          <span class="break-words">{updater.errorMessage}</span>
+          <span class="flex items-start gap-2 flex-1 min-w-0">
+            <AlertTriangle class="w-4 h-4 shrink-0 mt-0.5" />
+            <span class="break-words">{updater.errorMessage}</span>
+          </span>
+          {#if updater.lastDownloadUsedProxy}
+            <button
+              type="button"
+              class="btn-outline h-7 px-2.5 text-[11.5px] shrink-0 whitespace-nowrap cursor-pointer"
+              onclick={() => updater.retryDirectDownload()}
+            >
+              直连重试
+            </button>
+          {/if}
         </div>
       {:else if updater.infoMessage && (updater.status === 'ready' || updater.status === 'installing')}
         <div

@@ -21,8 +21,8 @@
   import { app } from '../lib/store.svelte';
   import { updater } from '../lib/updater.svelte';
   import { api } from '../lib/api';
-  import { matchQuery } from '../lib/search';
-  import { habitHit, humanTaskSpan, todayStr } from '../lib/date';
+  import { matchQuery, preloadPinyin } from '../lib/search';
+  import { habitHit, humanTaskSpan } from '../lib/date';
   import type { PageId } from '../lib/types';
 
   interface PaletteItem {
@@ -41,15 +41,19 @@
   let query = $state('');
   let selectedIdx = $state(0);
   let armedId = $state<string | null>(null);
+  let pinyinTick = $state(0);
   let inputEl = $state<HTMLInputElement | null>(null);
 
-  const todayKey = $derived(todayStr());
+  const todayKey = $derived(app.todayKey);
 
   $effect(() => {
     if (app.paletteOpen) {
       query = '';
       selectedIdx = 0;
       armedId = null;
+      preloadPinyin().then(() => {
+        pinyinTick += 1;
+      });
       setTimeout(() => inputEl?.focus(), 10);
     }
   });
@@ -254,6 +258,7 @@
   });
 
   let filtered = $derived.by(() => {
+    void pinyinTick;
     const q = query.trim();
     if (!q) {
       // Show top curated overview when query is empty
@@ -379,9 +384,9 @@
       <!-- Results List -->
       <div class="max-h-[58dvh] md:max-h-[380px] overflow-y-auto p-1.5">
         {#each filtered as item, idx (item.id)}
-          {@const Icon = item.icon}
-          {@const active = idx === selectedIdx}
-          {@const armed = armedId === item.id}
+          {const Icon = $derived(item.icon)}
+          {const active = $derived(idx === selectedIdx)}
+          {const armed = $derived(armedId === item.id)}
           <button
             type="button"
             class="w-full flex items-center justify-between gap-3 px-3 py-2.5 md:py-2 rounded-lg text-left transition-colors cursor-pointer"

@@ -28,8 +28,8 @@
   import { matchQuery } from '../lib/search';
   import type { Task } from '../lib/types';
 
-  const today = $derived(todayDate());
-  const todayKey = $derived(toDateStr(today));
+  const today = $derived(app.todayDate);
+  const todayKey = $derived(app.todayKey);
 
   let weekView = $derived(app.prefs?.cal_week_view ?? false);
   let showHabits = $derived(app.prefs?.cal_show_habits ?? true);
@@ -346,9 +346,9 @@
       <div class="grid grid-cols-7 gap-y-1">
         {#each monthWeeks as week}
           {#each week.days as cell (cell.key)}
-            {@const selected = mobileSelectedDay === cell.key}
-            {@const dayTasks = tasksOnDay(cell.key)}
-            {@const hHits = showHabits ? habitHitCountOn(cell.key) : 0}
+            {const selected = $derived(mobileSelectedDay === cell.key)}
+            {const dayTasks = $derived(tasksOnDay(cell.key))}
+            {const hHits = $derived(showHabits ? habitHitCountOn(cell.key) : 0)}
             <button
               type="button"
               class="h-11 rounded-lg flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors"
@@ -397,7 +397,7 @@
       {:else}
         <div class="space-y-1.5">
           {#each tasksOnDay(mobileSelectedDay) as t (t.id)}
-            {@const prio = taskPriority(t)}
+            {const prio = $derived(taskPriority(t))}
             <div class="flex items-center gap-2.5 p-2.5 rounded-lg" style="background: var(--bg-subtle); opacity: {t.done ? 0.58 : 1};">
               <button
                 type="button"
@@ -432,7 +432,7 @@
           <div class="text-[11.5px] font-medium" style="color: var(--text-muted);">当日习惯打卡</div>
           <div class="flex flex-wrap gap-1.5">
             {#each activeHabits as h (h.id)}
-              {@const hit = habitHit(h, mobileSelectedDay)}
+              {const hit = $derived(habitHit(h, mobileSelectedDay))}
               <button
                 type="button"
                 class="h-8 px-2.5 rounded-lg text-[12px] flex items-center gap-1.5 cursor-pointer"
@@ -473,9 +473,9 @@
             <div class="relative grid grid-cols-7 border-b last:border-b-0 min-h-0" style="border-color: var(--border-subtle);">
               <!-- Background Day Cells (Drop targets + Click to quick-add) -->
               {#each week.days as cell, cIdx (cell.key)}
-                {@const isDrop = dropDateKey === cell.key}
-                {@const hHits = showHabits ? habitHitCountOn(cell.key) : 0}
-                {@const overflow = week.overflowByCol[cIdx]}
+                {const isDrop = $derived(dropDateKey === cell.key)}
+                {const hHits = $derived(showHabits ? habitHitCountOn(cell.key) : 0)}
+                {const overflow = $derived(week.overflowByCol[cIdx])}
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
                 <div
@@ -539,9 +539,9 @@
               <!-- Continuous Multi-Day Task Bars Overlay -->
               <div class="pointer-events-none absolute inset-x-0 top-[30px] bottom-[18px] px-0.5">
                 {#each week.spans as sp (`${wIdx}-${sp.task.id}`)}
-                  {@const prio = taskPriority(sp.task)}
-                  {@const leftPct = (sp.startCol / 7) * 100}
-                  {@const widthPct = (sp.spanCols / 7) * 100}
+                  {const prio = $derived(taskPriority(sp.task))}
+                  {const leftPct = $derived((sp.startCol / 7) * 100)}
+                  {const widthPct = $derived((sp.spanCols / 7) * 100)}
                   <button
                     type="button"
                     draggable="true"
@@ -581,8 +581,8 @@
         <!-- Week View: 7 Full-Height Scrollable Columns -->
         <div class="flex-1 grid grid-cols-7 min-h-0">
           {#each weekDays as wd (wd.key)}
-            {@const dayTasks = tasksOnDay(wd.key)}
-            {@const isDrop = dropDateKey === wd.key}
+            {const dayTasks = $derived(tasksOnDay(wd.key))}
+            {const isDrop = $derived(dropDateKey === wd.key)}
             <div
               class="flex flex-col border-r last:border-r-0 min-h-0 transition-colors"
               style="
@@ -614,8 +614,9 @@
               <!-- Scrollable Tasks + Habits (Nothing silently truncated!) -->
               <div class="flex-1 overflow-y-auto p-2 space-y-1.5">
                 {#each dayTasks as t (t.id)}
-                  {@const prio = taskPriority(t)}
+                  {const prio = $derived(taskPriority(t))}
                   <div
+                    role="listitem"
                     class="rounded-lg p-2 text-[12px] border flex items-start gap-1.5 cursor-grab active:cursor-grabbing transition-colors"
                     style="
                       background: var(--bg-card);
@@ -659,7 +660,7 @@
                   <div class="pt-2 mt-2 border-t space-y-1" style="border-color: var(--border-subtle);">
                     <div class="text-[10.5px]" style="color: var(--text-muted);">习惯</div>
                     {#each activeHabits as h (h.id)}
-                      {@const hit = habitHit(h, wd.key)}
+                      {const hit = $derived(habitHit(h, wd.key))}
                       <button
                         type="button"
                         class="w-full flex items-center gap-1.5 px-1.5 py-1 rounded text-[11.5px] text-left cursor-pointer transition-colors"
@@ -830,7 +831,7 @@
 
 <!-- Day Overflow Detail Popover -->
 {#if dayDetailKey}
-  {@const list = tasksOnDay(dayDetailKey)}
+  {const list = $derived(tasksOnDay(dayDetailKey))}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div

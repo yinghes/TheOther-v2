@@ -362,7 +362,7 @@
             <div class="text-[12px] mb-1.5 font-medium" style="color: var(--text-secondary);">优先级</div>
             <div class="grid grid-cols-4 gap-1 p-0.5 rounded-lg" style="background: var(--bg-subtle); border: 1px solid var(--border-subtle);">
               {#each [['', '无'], ['低', '低'], ['中', '中'], ['高', '高']] as [val, lbl]}
-                {@const active = priority === val}
+                {const active = $derived(priority === val)}
                 <button
                   type="button"
                   class="h-7.5 rounded-md text-[12px] font-medium transition-colors cursor-pointer"
@@ -386,7 +386,7 @@
           </div>
           <div class="flex flex-wrap gap-1.5">
             {#each [['none', '不重复'], ['daily', '每天'], ['weekdays', '工作日'], ['weekly', '每周'], ['monthly', '每月'], ['yearly', '每年'], ['every_n', '每 N 天']] as [k, lbl]}
-              {@const active = repeatKind === k}
+              {const active = $derived(repeatKind === k)}
               <button
                 type="button"
                 class="h-7.5 px-2.5 rounded-lg text-[12px] transition-colors cursor-pointer"

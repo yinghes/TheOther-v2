@@ -1,11 +1,11 @@
 <script lang="ts">
   import { Calendar, CheckCircle2, Columns3, ListTodo, TrendingUp } from '@lucide/svelte';
   import { app } from '../lib/store.svelte';
-  import { habitHit, habitIsScheduled, todayDate, toDateStr } from '../lib/date';
+  import { habitHit, habitIsScheduled } from '../lib/date';
   import type { PageId } from '../lib/types';
 
-  const today = $derived(todayDate());
-  const todayKey = $derived(toDateStr(today));
+  const today = $derived(app.todayDate);
+  const todayKey = $derived(app.todayKey);
 
   let pendingHabitsCount = $derived(
     app.habits.filter((h) => !h.archived && habitIsScheduled(h, today) && !habitHit(h, todayKey)).length
@@ -27,8 +27,8 @@
 >
   <div class="grid grid-cols-5 h-14 px-1">
     {#each tabs as tab (tab.id)}
-      {@const Icon = tab.icon}
-      {@const active = app.page === tab.id}
+      {const Icon = $derived(tab.icon)}
+      {const active = $derived(app.page === tab.id)}
       <button
         type="button"
         class="relative flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors"

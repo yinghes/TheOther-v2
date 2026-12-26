@@ -21,14 +21,28 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.ConnectException;
 import java.net.HttpURLConnection;
+import java.net.MalformedURLException;
+import java.net.SocketTimeoutException;
 import java.net.URL;
+import java.net.UnknownHostException;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+
+import javax.net.ssl.SSLException;
 
 @CapacitorPlugin(name = "AppUpdater")
 public class AppUpdaterPlugin extends Plugin {
+    private static final int MAX_REDIRECT_HOPS = 12;
+    private static final int CONNECT_TIMEOUT_MS = 25000;
+    private static final int READ_TIMEOUT_MS = 45000;
+    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android) TheOther-Android-Updater/2.1.0";
+
     private final AtomicBoolean downloading = new AtomicBoolean(false);
     private final AtomicBoolean cancelled = new AtomicBoolean(false);
+    private final AtomicReference<HttpURLConnection> activeConnection = new AtomicReference<>(null);
 
     @PluginMethod
     public void getAppVersion(PluginCall call) {
@@ -36,7 +50,7 @@ public class AppUpdaterPlugin extends Plugin {
             Context ctx = getContext();
             PackageInfo info = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
             JSObject ret = new JSObject();
-            ret.put("versionName", info.versionName != null ? info.versionName : "2.0.2");
+            ret.put("versionName", info.versionName != null ? info.versionName : "2.1.0");
             long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                     ? info.getLongVersionCode()
                     : info.versionCode;
@@ -49,8 +63,9 @@ public class AppUpdaterPlugin extends Plugin {
 
     @PluginMethod
     public void openExternalUrl(PluginCall call) {
-        String url = call.getString("url", "");
-        if (url == null || (!url.startsWith("https://") && !url.startsWith("http://"))) {
+        String raw = call.getString("url", "");
+        String url = raw != null ? raw.trim() : "";
+        if (!url.startsWith("https://") && !url.startsWith("http://")) {
             call.reject("无效的链接地址");
             return;
         }
@@ -67,6 +82,18 @@ public class AppUpdaterPlugin extends Plugin {
     @PluginMethod
     public void cancelDownload(PluginCall call) {
         cancelled.set(true);
+        HttpURLConnection conn = activeConnection.getAndSet(null);
+        if (conn != null) {
+            Thread abortThread = new Thread(() -> {
+                try {
+                    conn.disconnect();
+                } catch (Throwable ignored) {
+                    // ignore
+                }
+            });
+            abortThread.setDaemon(true);
+            abortThread.start();
+        }
         call.resolve();
     }
 
@@ -74,8 +101,9 @@ public class AppUpdaterPlugin extends Plugin {
     public void downloadApk(PluginCall call) {
         String rawUrl = call.getString("url", "");
         String rawName = call.getString("fileName", "TheOther-Android.apk");
-        if (rawUrl == null || (!rawUrl.startsWith("https://") && !rawUrl.startsWith("http://"))) {
-            call.reject("无效的下载地址");
+        String trimmedUrl = rawUrl != null ? rawUrl.trim() : "";
+        if (!trimmedUrl.startsWith("https://") && !trimmedUrl.startsWith("http://")) {
+            call.reject("无效的下载地址，必须以 http:// 或 https:// 开头");
             return;
         }
         if (!downloading.compareAndSet(false, true)) {
@@ -86,11 +114,11 @@ public class AppUpdaterPlugin extends Plugin {
 
         String sanitized = (rawName == null ? "TheOther-Android.apk" : rawName)
                 .replaceAll("[^a-zA-Z0-9._-]", "_");
-        if (!sanitized.toLowerCase().endsWith(".apk")) {
+        if (!sanitized.toLowerCase(Locale.US).endsWith(".apk")) {
             sanitized = sanitized + ".apk";
         }
         final String safeName = sanitized;
-        final String downloadUrl = rawUrl;
+        final String downloadUrl = trimmedUrl;
 
         Thread worker = new Thread(() -> {
             HttpURLConnection conn = null;
@@ -112,13 +140,19 @@ public class AppUpdaterPlugin extends Plugin {
                 File finalFile = new File(updatesDir, safeName);
                 partFile = new File(updatesDir, safeName + ".part");
 
-                conn = openWithRedirects(downloadUrl, 10);
+                conn = openWithRedirects(downloadUrl, MAX_REDIRECT_HOPS);
+                activeConnection.set(conn);
                 int status = conn.getResponseCode();
                 if (status < 200 || status >= 300) {
-                    throw new IOException("服务器返回 HTTP " + status);
+                    throw new IOException(formatHttpError(status));
                 }
 
-                long total = conn.getContentLengthLong();
+                String contentType = conn.getContentType();
+                if (contentType != null && contentType.toLowerCase(Locale.US).contains("text/html")) {
+                    throw new IOException("下载源返回了网页而非 APK 安装包，请检查自定义代理地址或更换节点");
+                }
+
+                long total = getContentLengthCompat(conn);
                 long downloaded = 0;
                 long lastEmit = 0;
 
@@ -144,8 +178,12 @@ public class AppUpdaterPlugin extends Plugin {
                     out.flush();
                 }
 
+                if (cancelled.get()) {
+                    throw new IOException("DOWNLOAD_CANCELLED");
+                }
+
                 if (downloaded < 1024 || !hasZipMagic(partFile)) {
-                    throw new IOException("下载的文件不是有效的 APK 安装包，请重试或前往 GitHub 手动下载");
+                    throw new IOException("下载的文件不是有效的 APK 安装包，请更换代理节点或前往 GitHub 手动下载");
                 }
 
                 if (finalFile.exists()) {
@@ -172,14 +210,20 @@ public class AppUpdaterPlugin extends Plugin {
                     //noinspection ResultOfMethodCallIgnored
                     partFile.delete();
                 }
-                String msg = e.getMessage();
-                if ("DOWNLOAD_CANCELLED".equals(msg)) {
+                if (cancelled.get() || "DOWNLOAD_CANCELLED".equals(e.getMessage())) {
                     call.reject("已取消下载", "CANCELLED");
                 } else {
-                    call.reject("下载失败：" + (msg != null ? msg : "网络异常"));
+                    call.reject("下载失败：" + describeDownloadError(e));
                 }
             } finally {
-                if (conn != null) conn.disconnect();
+                activeConnection.set(null);
+                if (conn != null) {
+                    try {
+                        conn.disconnect();
+                    } catch (Throwable ignored) {
+                        // ignore
+                    }
+                }
                 downloading.set(false);
             }
         });
@@ -198,7 +242,7 @@ public class AppUpdaterPlugin extends Plugin {
             Context ctx = getContext();
             File updatesDir = new File(ctx.getCacheDir(), "updates").getCanonicalFile();
             File apkFile = new File(filePath).getCanonicalFile();
-            if (!apkFile.getPath().startsWith(updatesDir.getPath()) || !apkFile.exists()) {
+            if (!apkFile.getPath().startsWith(updatesDir.getPath() + File.separator) || !apkFile.exists()) {
                 call.reject("安装包不存在或已失效，请重新下载");
                 return;
             }
@@ -245,15 +289,26 @@ public class AppUpdaterPlugin extends Plugin {
     }
 
     private HttpURLConnection openWithRedirects(String startUrl, int maxHops) throws IOException {
-        String current = startUrl;
+        String current = sanitizeUrlString(startUrl);
         for (int hop = 0; hop <= maxHops; hop++) {
+            if (cancelled.get()) {
+                throw new IOException("DOWNLOAD_CANCELLED");
+            }
             URL url = new URL(current);
+            String protocol = url.getProtocol() != null ? url.getProtocol().toLowerCase(Locale.US) : "";
+            if (!"https".equals(protocol) && !"http".equals(protocol)) {
+                throw new IOException("不支持的下载协议：" + protocol);
+            }
+
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+            activeConnection.set(conn);
             conn.setInstanceFollowRedirects(false);
-            conn.setConnectTimeout(20000);
-            conn.setReadTimeout(30000);
-            conn.setRequestProperty("User-Agent", "TheOther-Android-Updater");
+            conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            conn.setReadTimeout(READ_TIMEOUT_MS);
+            conn.setRequestProperty("User-Agent", USER_AGENT);
             conn.setRequestProperty("Accept", "application/octet-stream, */*");
+            conn.setRequestProperty("Accept-Encoding", "identity");
+
             int code = conn.getResponseCode();
             if (code == HttpURLConnection.HTTP_MOVED_PERM
                     || code == HttpURLConnection.HTTP_MOVED_TEMP
@@ -262,15 +317,74 @@ public class AppUpdaterPlugin extends Plugin {
                     || code == 308) {
                 String loc = conn.getHeaderField("Location");
                 conn.disconnect();
-                if (loc == null || loc.isEmpty()) {
+                activeConnection.set(null);
+                if (loc == null || loc.trim().isEmpty()) {
                     throw new IOException("重定向缺少目标地址");
                 }
-                current = new URL(url, loc).toString();
+                String resolvedLoc = sanitizeUrlString(loc);
+                URL nextUrl = new URL(url, resolvedLoc);
+                current = nextUrl.toString();
                 continue;
             }
             return conn;
         }
-        throw new IOException("下载重定向次数过多");
+        throw new IOException("下载重定向次数过多，请检查代理地址是否循环跳转");
+    }
+
+    private String sanitizeUrlString(String raw) {
+        return raw.trim().replace(" ", "%20");
+    }
+
+    private long getContentLengthCompat(HttpURLConnection conn) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            return conn.getContentLengthLong();
+        }
+        String header = conn.getHeaderField("Content-Length");
+        if (header != null && !header.trim().isEmpty()) {
+            try {
+                return Long.parseLong(header.trim());
+            } catch (NumberFormatException ignored) {
+                // fall through
+            }
+        }
+        return conn.getContentLength();
+    }
+
+    private String formatHttpError(int status) {
+        switch (status) {
+            case 403:
+                return "下载被拒绝 (HTTP 403)，当前代理或源站可能限制访问，请更换代理或手动下载";
+            case 404:
+                return "未找到安装包文件 (HTTP 404)，请检查代理地址格式或前往 GitHub 手动下载";
+            case 429:
+                return "请求过于频繁 (HTTP 429)，请稍后重试或更换加速代理";
+            case 502:
+            case 503:
+            case 504:
+                return "代理或下载源暂时不可用 (HTTP " + status + ")，请更换代理节点或稍后重试";
+            default:
+                return "服务器返回 HTTP " + status;
+        }
+    }
+
+    private String describeDownloadError(Exception e) {
+        if (e instanceof MalformedURLException) {
+            return "下载地址格式无效，请检查自定义代理地址配置";
+        }
+        if (e instanceof UnknownHostException) {
+            return "无法解析下载域名，请检查网络连接或代理地址拼写";
+        }
+        if (e instanceof SocketTimeoutException) {
+            return "连接或下载超时，当前节点响应过慢，请更换加速代理或重试";
+        }
+        if (e instanceof ConnectException) {
+            return "无法连接到下载服务器，请检查网络或代理节点是否可用";
+        }
+        if (e instanceof SSLException) {
+            return "安全连接 (TLS/SSL) 失败，代理证书可能异常或网络受限";
+        }
+        String msg = e.getMessage();
+        return (msg != null && !msg.trim().isEmpty()) ? msg : "网络异常";
     }
 
     private boolean hasZipMagic(File file) {

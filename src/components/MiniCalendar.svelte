@@ -1,11 +1,11 @@
 <script lang="ts">
   import { ChevronLeft, ChevronRight, Clock, X } from '@lucide/svelte';
+  import { app } from '../lib/store.svelte';
   import {
     WEEKDAY_CN,
     addDays,
     isoWeekday,
     parseDateStr,
-    todayDate,
     toDateStr,
   } from '../lib/date';
 
@@ -35,21 +35,21 @@
   let rangeMode = $state(false);
   let rangeStage = $state<'start' | 'end'>('start');
 
-  let viewYear = $state(todayDate().getFullYear());
-  let viewMonth = $state(todayDate().getMonth());
+  let viewYear = $state(app.todayDate.getFullYear());
+  let viewMonth = $state(app.todayDate.getMonth());
 
   $effect(() => {
     draftStart = start;
     draftDue = due;
     draftTime = dueTime ?? '';
     rangeMode = Boolean(start && due && start !== due);
-    const anchor = parseDateStr(due ?? start) ?? todayDate();
+    const anchor = parseDateStr(due ?? start) ?? app.todayDate;
     viewYear = anchor.getFullYear();
     viewMonth = anchor.getMonth();
   });
 
-  const today = todayDate();
-  const todayKey = toDateStr(today);
+  const today = $derived(app.todayDate);
+  const todayKey = $derived(app.todayKey);
 
   let calendarCells = $derived.by(() => {
     const firstOfMonth = new Date(viewYear, viewMonth, 1);
@@ -203,8 +203,8 @@
   <!-- Days Grid -->
   <div class="grid grid-cols-7 gap-y-0.5 text-center">
     {#each calendarCells as cell (cell.key)}
-      {@const edge = isEdge(cell.key)}
-      {@const mid = inRange(cell.key) && !edge}
+      {const edge = $derived(isEdge(cell.key))}
+      {const mid = $derived(inRange(cell.key) && !edge)}
       <button
         type="button"
         class="h-8 text-[12.5px] font-mono-num rounded-md transition-colors cursor-pointer relative flex items-center justify-center"

@@ -24,7 +24,6 @@
     taskSpanStr,
     taskStage,
     taskTags,
-    todayDate,
     toDateStr,
   } from '../lib/date';
   import { matchQuery } from '../lib/search';
@@ -44,8 +43,8 @@
   let dragTaskId = $state<number | null>(null);
   let dragOverId = $state<number | null>(null);
 
-  const today = $derived(todayDate());
-  const todayKey = $derived(toDateStr(today));
+  const today = $derived(app.todayDate);
+  const todayKey = $derived(app.todayKey);
   const tomorrowKey = $derived(toDateStr(addDays(today, 1)));
 
   let currentProject = $derived.by(() => {
@@ -363,7 +362,7 @@
       <!-- Smart Tabs -->
       <div class="w-full sm:w-auto grid grid-cols-5 sm:flex items-center gap-1 p-0.5 rounded-lg" style="background: var(--bg-subtle); border: 1px solid var(--border-subtle);">
         {#each [['open', '未完成'], ['today', '今天'], ['overdue', '逾期'], ['done', '已完成'], ['all', '全部']] as [k, lbl]}
-          {@const active = app.listSmartTab === k}
+          {const active = $derived(app.listSmartTab === k)}
           <button
             type="button"
             class="h-7 px-1.5 sm:px-2.5 rounded-md text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer"
@@ -382,7 +381,7 @@
       <div class="w-full sm:w-auto flex flex-wrap items-center justify-between sm:justify-end gap-2">
         <div class="flex items-center gap-1">
           {#each ['高', '中', '低'] as p}
-            {@const active = app.priorityFilter === p}
+            {const active = $derived(app.priorityFilter === p)}
             <button
               type="button"
               class="h-7 px-2 rounded-md text-[11.5px] whitespace-nowrap cursor-pointer transition-colors"
@@ -426,7 +425,7 @@
     {#if app.allTags.length > 0}
       <div class="flex items-center flex-wrap gap-1.5">
         {#each app.allTags as tag}
-          {@const active = app.tagFilter === tag}
+          {const active = $derived(app.tagFilter === tag)}
           <button
             type="button"
             class="h-6 px-2.5 rounded-full text-[11.5px] cursor-pointer transition-colors"
@@ -486,15 +485,16 @@
 
             <div class="space-y-1.5">
               {#each sec.items as t (t.id)}
-                {@const prio = taskPriority(t)}
-                {@const tags = taskTags(t)}
-                {@const spanText = humanTaskSpan(t)}
-                {@const stage = taskStage(t, today)}
-                {@const proj = projectOf(t)}
-                {@const subDone = t.subtasks.filter((s) => s.done).length}
-                {@const rep = repeatLabel(t.repeat, t.repeat_extra)}
+                {const prio = $derived(taskPriority(t))}
+                {const tags = $derived(taskTags(t))}
+                {const spanText = $derived(humanTaskSpan(t))}
+                {const stage = $derived(taskStage(t, today))}
+                {const proj = $derived(projectOf(t))}
+                {const subDone = $derived(t.subtasks.filter((s) => s.done).length)}
+                {const rep = $derived(repeatLabel(t.repeat, t.repeat_extra))}
 
                 <div
+                  role="listitem"
                   class="surface-card group flex items-center gap-2.5 px-3 py-2.5 transition-all"
                   style="
                     border-color: {dragOverId === t.id ? 'var(--accent)' : 'var(--border-subtle)'};

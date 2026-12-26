@@ -104,9 +104,14 @@ where
             store.blocked = false;
         }
         let before = Snapshot::from_data(&store.data);
-        f(&mut store)?;
+        if let Err(e) = f(&mut store) {
+            before.apply_to(&mut store.data);
+            return Err(e);
+        }
         if let Err(e) = store.save() {
+            before.apply_to(&mut store.data);
             store.last_error = Some(e.clone());
+            return Err(format!("保存数据失败：{}", e));
         }
         st.history.lock().unwrap().push(label_str, before);
     }
@@ -364,23 +369,32 @@ fn toggle_task(app: AppHandle, st: State<'_, AppState>, id: u64) -> Result<Mutat
     };
 
     mutate(&app, &st, format!("切换任务「{}」", title), toast, |store| {
-        let mut spawned: Option<Task> = None;
-        let next_id = store.alloc_task_id();
-        let next_order = store.next_task_order();
-        if let Some(t) = store.data.tasks.iter_mut().find(|x| x.id == id) {
+        let idx = store
+            .data
+            .tasks
+            .iter()
+            .position(|x| x.id == id)
+            .ok_or_else(|| "任务不存在".to_string())?;
+        let should_spawn = {
+            let t = &mut store.data.tasks[idx];
             t.done = !t.done;
             t.updated = now_ms();
             if t.done {
                 t.completed = Some(t.updated);
-                if t.has_repeat() {
-                    spawned = t.spawn_next_occurrence(next_id, next_order);
-                }
+                t.has_repeat()
             } else {
                 t.completed = None;
+                false
             }
-        }
-        if let Some(next_task) = spawned {
-            store.data.tasks.push(next_task);
+        };
+        if should_spawn {
+            let next_id = store.alloc_task_id();
+            let next_order = store.next_task_order();
+            if let Some(next_task) =
+                store.data.tasks[idx].spawn_next_occurrence(next_id, next_order)
+            {
+                store.data.tasks.push(next_task);
+            }
         }
         Ok(())
     })
@@ -404,6 +418,16 @@ fn delete_task(app: AppHandle, st: State<'_, AppState>, id: u64) -> Result<Mutat
         format!("删除任务「{}」", title),
         Some(format!("已删除「{}」", title)),
         |store| {
+            if let Some(uid) = store
+                .data
+                .tasks
+                .iter()
+                .find(|t| t.id == id)
+                .map(|t| t.uid.clone())
+                .filter(|u| !u.trim().is_empty())
+            {
+                store.data.tombstones.insert(uid, now_ms());
+            }
             store.data.tasks.retain(|t| t.id != id);
             Ok(())
         },
@@ -514,6 +538,17 @@ fn clear_completed_tasks(
         format!("清除 {} 条已完成任务", count),
         Some(format!("已清除 {} 条已完成任务", count)),
         |store| {
+            let now = now_ms();
+            let deleted_uids: Vec<String> = store
+                .data
+                .tasks
+                .iter()
+                .filter(|t| t.done && !t.uid.trim().is_empty())
+                .map(|t| t.uid.clone())
+                .collect();
+            for uid in deleted_uids {
+                store.data.tombstones.insert(uid, now);
+            }
             store.data.tasks.retain(|t| !t.done);
             Ok(())
         },
@@ -597,6 +632,7 @@ fn update_habit(
         days.sort();
         days.dedup();
         h.schedule_days = days;
+        h.updated = now_ms();
         Ok(())
     })
 }
@@ -771,6 +807,16 @@ fn delete_habit(app: AppHandle, st: State<'_, AppState>, id: u64) -> Result<Muta
         format!("删除习惯「{}」", name),
         Some(format!("已删除习惯「{}」", name)),
         |store| {
+            if let Some(uid) = store
+                .data
+                .habits
+                .iter()
+                .find(|h| h.id == id)
+                .map(|h| h.uid.clone())
+                .filter(|u| !u.trim().is_empty())
+            {
+                store.data.tombstones.insert(uid, now_ms());
+            }
             store.data.habits.retain(|h| h.id != id);
             Ok(())
         },
@@ -811,6 +857,16 @@ fn import_task_to_habit(
         format!("将任务「{}」转为习惯", title),
         Some(format!("已将「{}」移入习惯打卡", title)),
         |store| {
+            if let Some(uid) = store
+                .data
+                .tasks
+                .iter()
+                .find(|t| t.id == task_id)
+                .map(|t| t.uid.clone())
+                .filter(|u| !u.trim().is_empty())
+            {
+                store.data.tombstones.insert(uid, now_ms());
+            }
             store.data.tasks.retain(|t| t.id != task_id);
             let hid = store.alloc_habit_id();
             let order = store.next_habit_order();
@@ -850,6 +906,7 @@ fn create_project(
                 color
             },
             order,
+            updated: now_ms(),
         });
         Ok(())
     })
@@ -878,6 +935,7 @@ fn update_project(
         if !color.trim().is_empty() {
             p.color = color;
         }
+        p.updated = now_ms();
         Ok(())
     })
 }
@@ -889,10 +947,15 @@ fn delete_project(
     id: String,
 ) -> Result<MutationResult, String> {
     mutate(&app, &st, "删除清单", Some("已删除清单，任务已移回收集箱".into()), |store| {
+        let now = now_ms();
+        if !id.trim().is_empty() {
+            store.data.tombstones.insert(id.clone(), now);
+        }
         store.data.projects.retain(|p| p.id != id);
         for t in &mut store.data.tasks {
             if t.project_id.as_deref() == Some(id.as_str()) {
                 t.project_id = None;
+                t.updated = now;
             }
         }
         Ok(())
@@ -906,8 +969,14 @@ fn undo(app: AppHandle, st: State<'_, AppState>) -> Result<MutationResult, Strin
     let label = {
         let mut store = st.store.lock().unwrap();
         let mut hist = st.history.lock().unwrap();
-        let lbl = hist.undo(&mut store.data).ok_or_else(|| "没有可撤销的操作".to_string())?;
-        let _ = store.save();
+        let lbl = hist
+            .undo(&mut store.data)
+            .ok_or_else(|| "没有可撤销的操作".to_string())?;
+        if let Err(e) = store.save() {
+            let _ = hist.redo(&mut store.data);
+            store.last_error = Some(e.clone());
+            return Err(format!("保存数据失败：{}", e));
+        }
         lbl
     };
     Ok(MutationResult {
@@ -922,8 +991,14 @@ fn redo(app: AppHandle, st: State<'_, AppState>) -> Result<MutationResult, Strin
     let label = {
         let mut store = st.store.lock().unwrap();
         let mut hist = st.history.lock().unwrap();
-        let lbl = hist.redo(&mut store.data).ok_or_else(|| "没有可重做的操作".to_string())?;
-        let _ = store.save();
+        let lbl = hist
+            .redo(&mut store.data)
+            .ok_or_else(|| "没有可重做的操作".to_string())?;
+        if let Err(e) = store.save() {
+            let _ = hist.undo(&mut store.data);
+            store.last_error = Some(e.clone());
+            return Err(format!("保存数据失败：{}", e));
+        }
         lbl
     };
     Ok(MutationResult {
@@ -1054,6 +1129,8 @@ fn update_prefs(
 
     {
         let mut store = st.store.lock().unwrap();
+        let prev_prefs = store.data.prefs.clone();
+        let prev_theme = store.data.theme.clone();
         let mut new_theme_str: Option<String> = None;
         {
             let p = &mut store.data.prefs;
@@ -1122,7 +1199,12 @@ fn update_prefs(
         if let Some(ts) = new_theme_str {
             store.data.theme = ts;
         }
-        let _ = store.save();
+        if let Err(e) = store.save() {
+            store.data.prefs = prev_prefs;
+            store.data.theme = prev_theme;
+            store.last_error = Some(e.clone());
+            return Err(format!("保存数据失败：{}", e));
+        }
     }
 
     if let Some(mode) = need_theme {
@@ -1262,6 +1344,11 @@ async fn download_and_install_update(
 fn cancel_update_download(st: State<'_, UpdaterState>) {
     st.cancelled
         .store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
+#[tauri::command]
+fn get_install_mode() -> String {
+    updater::detect_install_mode()
 }
 
 #[tauri::command]
@@ -1464,6 +1551,7 @@ pub fn run() {
             open_external_url,
             download_and_install_update,
             cancel_update_download,
+            get_install_mode,
             test_notification,
             dismiss_load_banner,
         ])

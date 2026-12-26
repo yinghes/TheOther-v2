@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { AlertTriangle, Coffee, CheckCircle2, X } from '@lucide/svelte';
+  import { AlertTriangle, Coffee, CheckCircle2, Sparkles, X } from '@lucide/svelte';
   import { app } from './lib/store.svelte';
+  import { updater } from './lib/updater.svelte';
   import { api, isCapacitorNative } from './lib/api';
   import Sidebar from './components/Sidebar.svelte';
   import MobileTopBar from './components/MobileTopBar.svelte';
@@ -12,6 +13,7 @@
   import HabitDrawer from './components/HabitDrawer.svelte';
   import ContextMenu from './components/ContextMenu.svelte';
   import ToastBar from './components/ToastBar.svelte';
+  import UpdateModal from './components/UpdateModal.svelte';
   import CheckinView from './views/CheckinView.svelte';
   import RecordsView from './views/RecordsView.svelte';
   import ListView from './views/ListView.svelte';
@@ -23,6 +25,7 @@
 
   onMount(() => {
     app.init();
+    updater.initAutoCheck();
 
     // Listen to OS color-scheme changes when theme_mode === 'system'
     const mq = window.matchMedia('(prefers-color-scheme: light)');
@@ -64,6 +67,11 @@
 
       // Escape closes top overlay cleanly (single layer at a time!)
       if (e.key === 'Escape') {
+        if (updater.modalOpen && updater.status !== 'downloading' && updater.status !== 'installing') {
+          updater.modalOpen = false;
+          e.preventDefault();
+          return;
+        }
         if (app.closeAllOverlays()) {
           e.preventDefault();
           return;
@@ -111,6 +119,12 @@
       import('@capacitor/app')
         .then(({ App }) =>
           App.addListener('backButton', ({ canGoBack }) => {
+            if (updater.modalOpen) {
+              if (updater.status !== 'downloading' && updater.status !== 'installing') {
+                updater.modalOpen = false;
+              }
+              return;
+            }
             if (app.closeAllOverlays()) return;
             if (app.page !== 'checkin') {
               app.setPage('checkin');
@@ -161,7 +175,7 @@
       <!-- Data safety banner (Restored / Corrupt / Newer) -->
       {#if loadBanner}
         <div
-          class="px-5 py-2 text-[12.5px] flex items-center justify-between gap-3 border-b shrink-0"
+          class="px-4 md:px-5 py-2 text-[12.5px] flex items-center justify-between gap-3 border-b shrink-0"
           style="
             background: {loadBanner.tone === 'danger' ? 'var(--danger-soft)' : 'var(--warning-soft)'};
             color: {loadBanner.tone === 'danger' ? 'var(--danger)' : 'var(--warning)'};
@@ -185,11 +199,43 @@
         </div>
       {/if}
 
+      <!-- New Release Available Banner (subtle & dismissible) -->
+      {#if updater.showUpdateBanner && updater.latest}
+        <div
+          class="px-4 md:px-5 py-2 text-[12.5px] flex items-center justify-between gap-2.5 border-b shrink-0 anim-fade"
+          style="background: var(--accent-soft); color: var(--text-primary); border-color: var(--accent-ring);"
+        >
+          <span class="flex items-center gap-2 min-w-0">
+            <Sparkles class="w-3.5 h-3.5 shrink-0" style="color: var(--accent);" />
+            <span class="truncate">
+              发现新版本 <strong class="font-mono-num" style="color: var(--accent);">v{updater.latest.version}</strong>
+            </span>
+          </span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              class="btn-primary h-6.5 px-2.5 text-[11.5px] cursor-pointer whitespace-nowrap"
+              onclick={() => (updater.modalOpen = true)}
+            >
+              查看更新
+            </button>
+            <button
+              type="button"
+              class="btn-ghost w-6 h-6 flex items-center justify-center cursor-pointer"
+              aria-label="稍后提醒"
+              onclick={() => (updater.bannerDismissed = true)}
+            >
+              <X class="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      {/if}
+
       <!-- Post-Focus Completion Action Strip -->
       {#if app.focusCompletedBanner}
         {@const sess = app.focusCompletedBanner.session}
         <div
-          class="px-5 py-2.5 text-[13px] flex items-center justify-between gap-3 border-b shrink-0 anim-fade"
+          class="px-4 md:px-5 py-2.5 text-[12.5px] md:text-[13px] flex flex-wrap items-center justify-between gap-2.5 border-b shrink-0 anim-fade"
           style="background: var(--success-soft); color: var(--success); border-color: rgba(52, 211, 153, 0.25);"
         >
           <span class="flex items-center gap-2 font-medium">
@@ -261,6 +307,7 @@
     <TaskDrawer />
     <HabitDrawer />
     <ContextMenu />
+    <UpdateModal />
     <ToastBar />
   {/if}
 </div>

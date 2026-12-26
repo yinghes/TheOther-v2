@@ -16,6 +16,12 @@
   import { taskPriority, taskSpanStr, taskTags } from '../lib/date';
   import type { RepeatExtra, RepeatRule, SubTask } from '../lib/types';
   import MiniCalendar from './MiniCalendar.svelte';
+  import SelectMenu from './SelectMenu.svelte';
+
+  let projectOptions = $derived([
+    { value: '', label: '收集箱', subtitle: '未分类的临时待办', icon: 'inbox' as const },
+    ...app.projects.map((p) => ({ value: p.id, label: p.name, dotColor: p.color })),
+  ]);
 
   let title = $state('');
   let notes = $state('');
@@ -265,6 +271,7 @@
             bind:this={titleInputEl}
             bind:value={title}
             type="text"
+            enterkeyhint="done"
             placeholder="输入任务标题..."
             class="input-base w-full px-3 py-2.5 text-[15px] font-medium"
             onkeydown={(e) => {
@@ -310,8 +317,16 @@
           </div>
 
           {#if calOpen}
-            <div class="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-0 md:block md:static">
-              <div class="md:absolute md:left-0 md:top-[68px] z-50">
+            <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div
+              class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[2px] md:bg-transparent md:backdrop-blur-none md:p-0 md:block md:static"
+              onclick={(e) => {
+                e.stopPropagation();
+                calOpen = false;
+              }}
+            >
+              <div class="md:absolute md:left-0 md:top-[68px] z-50" onclick={(e) => e.stopPropagation()}>
                 <MiniCalendar
                   {start}
                   {due}
@@ -329,17 +344,18 @@
         </div>
 
         <!-- Project & Priority Row -->
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="text-[12px] mb-1.5 font-medium flex items-center gap-1" style="color: var(--text-secondary);" for="task-proj-sel">
+            <div class="text-[12px] mb-1.5 font-medium flex items-center gap-1" style="color: var(--text-secondary);">
               <Folder class="w-3 h-3" /> 清单分类
-            </label>
-            <select id="task-proj-sel" bind:value={projectId} class="input-base w-full h-9 px-2.5 text-[13px] cursor-pointer">
-              <option value="">收集箱</option>
-              {#each app.projects as p (p.id)}
-                <option value={p.id}>{p.name}</option>
-              {/each}
-            </select>
+            </div>
+            <SelectMenu
+              value={projectId}
+              options={projectOptions}
+              title="选择清单分类"
+              fullWidth
+              onchange={(val) => (projectId = val)}
+            />
           </div>
 
           <div>
@@ -420,9 +436,10 @@
           <div class="flex gap-1.5">
             <input
               type="text"
+              enterkeyhint="done"
               bind:value={tagDraft}
-              placeholder="输入标签后按回车添加..."
-              class="input-base flex-1 h-8.5 px-2.5 text-[12.5px]"
+              placeholder={app.isMobile ? '输入标签后点击添加...' : '输入标签后按回车添加...'}
+              class="input-base flex-1 min-w-0 h-8.5 px-2.5 text-[12.5px]"
               onkeydown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
@@ -430,8 +447,15 @@
                 }
               }}
             />
-            {#if tagDraft.trim()}
-              <button type="button" class="btn-outline px-2.5 h-8.5 text-[12px] cursor-pointer" onclick={() => addTag()}>添加</button>
+            {#if tagDraft.trim() || app.isMobile}
+              <button
+                type="button"
+                disabled={!tagDraft.trim()}
+                class="btn-outline px-2.5 h-8.5 text-[12px] shrink-0 whitespace-nowrap cursor-pointer disabled:opacity-40"
+                onclick={() => addTag()}
+              >
+                添加
+              </button>
             {/if}
           </div>
           {#if tagSuggestions.length > 0}
@@ -491,9 +515,10 @@
           <div class="flex gap-1.5">
             <input
               type="text"
+              enterkeyhint="done"
               bind:value={subtaskDraft}
-              placeholder="添加子任务，按回车..."
-              class="input-base flex-1 h-8.5 px-2.5 text-[12.5px]"
+              placeholder={app.isMobile ? '添加一条子任务...' : '添加子任务，按回车...'}
+              class="input-base flex-1 min-w-0 h-8.5 px-2.5 text-[12.5px]"
               onkeydown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
@@ -501,7 +526,7 @@
                 }
               }}
             />
-            <button type="button" class="btn-outline w-8.5 h-8.5 flex items-center justify-center cursor-pointer" onclick={addSubtask}>
+            <button type="button" class="btn-outline w-8.5 h-8.5 flex items-center justify-center shrink-0 cursor-pointer" onclick={addSubtask}>
               <Plus class="w-4 h-4" />
             </button>
           </div>
@@ -561,7 +586,8 @@
             <Trash2 class="w-3.5 h-3.5" /> 删除
           </button>
         {:else}
-          <span class="text-[11.5px]" style="color: var(--text-muted);">Ctrl+Enter 快捷保存</span>
+          <span class="hidden md:inline text-[11.5px]" style="color: var(--text-muted);">Ctrl+Enter 快捷保存</span>
+          <span class="md:hidden"></span>
         {/if}
 
         <div class="flex items-center gap-2">

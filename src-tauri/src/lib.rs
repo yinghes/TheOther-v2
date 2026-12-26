@@ -2,6 +2,7 @@ mod focus;
 mod history;
 mod io_export;
 mod model;
+mod updater;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -25,6 +26,7 @@ use model::{
     app_dir, exports_dir, now_ms, parse_date, parse_hhmm, today, Data, Habit, LoadState, Project,
     RepeatExtra, RepeatRule, Store, SubTask, Task,
 };
+use updater::{UpdateInstallOutcome, UpdaterState};
 
 struct AppState {
     store: Arc<Mutex<Store>>,
@@ -1230,6 +1232,39 @@ fn open_folder(app: AppHandle, which: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn open_external_url(app: AppHandle, url: String) -> Result<(), String> {
+    if !url.starts_with("https://") && !url.starts_with("http://") {
+        return Err("无效的网址".into());
+    }
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| format!("无法打开网页：{}", e))
+}
+
+#[tauri::command]
+async fn download_and_install_update(
+    app: AppHandle,
+    st: State<'_, UpdaterState>,
+    url: String,
+    file_name: String,
+) -> Result<UpdateInstallOutcome, String> {
+    updater::download_and_install(
+        app,
+        st.downloading.clone(),
+        st.cancelled.clone(),
+        url,
+        file_name,
+    )
+    .await
+}
+
+#[tauri::command]
+fn cancel_update_download(st: State<'_, UpdaterState>) {
+    st.cancelled
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
+#[tauri::command]
 fn test_notification(app: AppHandle) -> Result<(), String> {
     app.notification()
         .builder()
@@ -1254,6 +1289,7 @@ fn dismiss_load_banner(app: AppHandle, st: State<'_, AppState>) -> FullStatePayl
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    updater::cleanup_old_exe();
     let store = Arc::new(Mutex::new(Store::load()));
     let focus_engine = BackgroundEngine::new();
 
@@ -1269,6 +1305,7 @@ pub fn run() {
             None,
         ))
         .plugin(tauri_plugin_opener::init())
+        .manage(UpdaterState::default())
         .manage(AppState {
             store: store.clone(),
             history: Mutex::new(History::default()),
@@ -1424,6 +1461,9 @@ pub fn run() {
             import_json,
             export_data,
             open_folder,
+            open_external_url,
+            download_and_install_update,
+            cancel_update_download,
             test_notification,
             dismiss_load_banner,
         ])

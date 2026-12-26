@@ -29,6 +29,14 @@
   } from '../lib/date';
   import { matchQuery } from '../lib/search';
   import type { Task } from '../lib/types';
+  import SelectMenu from '../components/SelectMenu.svelte';
+
+  const SORT_OPTIONS = [
+    { value: 'manual', label: '手动排序', subtitle: '按自定义顺序排列' },
+    { value: 'due', label: '按截止日', subtitle: '临近截止的任务优先显示' },
+    { value: 'priority', label: '按优先级', subtitle: '高优 → 中优 → 低优' },
+    { value: 'created', label: '按创建时间', subtitle: '最新创建的排在最前面' },
+  ];
 
   let quickTitle = $state('');
   let quickDue = $state<string | null>(null);
@@ -150,43 +158,47 @@
   }
 
   function openTaskContextMenu(e: MouseEvent, t: Task) {
-    app.openContextMenu(e, [
-      {
-        label: t.done ? '标记为未完成' : '标记为已完成',
-        onClick: () => app.toggleTask(t.id),
-      },
-      {
-        label: '编辑详情',
-        onClick: () => (app.taskDrawer = { mode: 'edit', id: t.id }),
-      },
-      {
-        label: '开始专注计时',
-        disabled: t.done,
-        onClick: async () => {
-          await app.startFocus('countdown', app.prefs?.focus_default_mins ?? 25, {
-            kind: 'task',
-            id: t.id,
-            title: t.title,
-          });
-          app.focusPopoverOpen = true;
+    app.openContextMenu(
+      e,
+      [
+        {
+          label: t.done ? '标记为未完成' : '标记为已完成',
+          onClick: () => app.toggleTask(t.id),
         },
-      },
-      { label: '', divider: true },
-      { label: '安排到今天', onClick: () => app.restageTask(t.id, 'today') },
-      { label: '安排到明天', onClick: () => app.restageTask(t.id, 'tomorrow') },
-      { label: '清除日期（待安排）', onClick: () => app.restageTask(t.id, 'unscheduled') },
-      { label: '', divider: true },
-      {
-        label: '转为习惯打卡',
-        disabled: t.done,
-        onClick: () => app.importTaskToHabit(t.id),
-      },
-      {
-        label: '删除任务',
-        danger: true,
-        onClick: () => app.deleteTask(t.id),
-      },
-    ]);
+        {
+          label: '编辑详情',
+          onClick: () => (app.taskDrawer = { mode: 'edit', id: t.id }),
+        },
+        {
+          label: '开始专注计时',
+          disabled: t.done,
+          onClick: async () => {
+            await app.startFocus('countdown', app.prefs?.focus_default_mins ?? 25, {
+              kind: 'task',
+              id: t.id,
+              title: t.title,
+            });
+            app.focusPopoverOpen = true;
+          },
+        },
+        { label: '', divider: true },
+        { label: '安排到今天', onClick: () => app.restageTask(t.id, 'today') },
+        { label: '安排到明天', onClick: () => app.restageTask(t.id, 'tomorrow') },
+        { label: '清除日期（待安排）', onClick: () => app.restageTask(t.id, 'unscheduled') },
+        { label: '', divider: true },
+        {
+          label: '转为习惯打卡',
+          disabled: t.done,
+          onClick: () => app.importTaskToHabit(t.id),
+        },
+        {
+          label: '删除任务',
+          danger: true,
+          onClick: () => app.deleteTask(t.id),
+        },
+      ],
+      t.title
+    );
   }
 
   async function onDropTask(target: Task) {
@@ -247,7 +259,7 @@
 
         <button
           type="button"
-          class="btn-primary h-8.5 px-3 md:px-3.5 text-[12.5px] md:text-[13px] flex items-center gap-1.5 cursor-pointer shrink-0"
+          class="btn-primary h-8.5 px-3 md:px-3.5 text-[12.5px] md:text-[13px] flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
           onclick={() =>
             (app.taskDrawer = {
               mode: 'new',
@@ -257,81 +269,104 @@
                   : null,
             })}
         >
-          <Plus class="w-4 h-4" /> 新建任务
+          <Plus class="w-4 h-4 shrink-0" /> 新建任务
         </button>
       </div>
     </header>
 
-    <!-- Always-Visible Inline Quick-Add Bar -->
+    <!-- Always-Visible Inline Quick-Add Bar (Stacks cleanly on mobile so chips never overflow!) -->
     <div
-      class="surface-card flex items-center gap-2 px-3 h-11 transition-colors"
+      class="surface-card flex flex-col md:flex-row md:items-center gap-2 px-3 py-2.5 md:py-0 md:h-11 transition-colors overflow-hidden"
       style="border-color: {quickTitle.trim() ? 'var(--accent-ring)' : 'var(--border-subtle)'};"
     >
-      <Plus class="w-4 h-4 shrink-0" style="color: var(--text-muted);" />
-      <input
-        type="text"
-        bind:value={quickTitle}
-        placeholder="添加一条待办任务，按回车立即创建..."
-        class="flex-1 bg-transparent border-0 outline-none text-[13.5px]"
-        style="color: var(--text-primary);"
-        onkeydown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            submitQuickTask();
-          }
-        }}
-      />
-      <div class="flex items-center gap-1 shrink-0">
-        <button
-          type="button"
-          class="h-6.5 px-2 rounded-md text-[11.5px] cursor-pointer transition-colors"
-          style="
-            background: {quickDue === todayKey ? 'var(--accent-soft)' : 'var(--bg-subtle)'};
-            color: {quickDue === todayKey ? 'var(--accent)' : 'var(--text-muted)'};
-          "
-          onclick={() => (quickDue = quickDue === todayKey ? null : todayKey)}
-        >
-          今天
-        </button>
-        <button
-          type="button"
-          class="h-6.5 px-2 rounded-md text-[11.5px] cursor-pointer transition-colors"
-          style="
-            background: {quickDue === tomorrowKey ? 'var(--accent-soft)' : 'var(--bg-subtle)'};
-            color: {quickDue === tomorrowKey ? 'var(--accent)' : 'var(--text-muted)'};
-          "
-          onclick={() => (quickDue = quickDue === tomorrowKey ? null : tomorrowKey)}
-        >
-          明天
-        </button>
-        <button
-          type="button"
-          class="h-6.5 px-2 rounded-md text-[11.5px] cursor-pointer transition-colors flex items-center gap-1"
-          style="
-            background: {quickPriority === '高' ? 'var(--danger-soft)' : 'var(--bg-subtle)'};
-            color: {quickPriority === '高' ? 'var(--danger)' : 'var(--text-muted)'};
-          "
-          onclick={() => (quickPriority = quickPriority === '高' ? '' : '高')}
-        >
-          <Flag class="w-3 h-3" /> 高优
-        </button>
+      <div class="flex items-center gap-2 flex-1 min-w-0">
+        <Plus class="w-4 h-4 shrink-0" style="color: var(--text-muted);" />
+        <input
+          type="text"
+          enterkeyhint="done"
+          bind:value={quickTitle}
+          placeholder={app.isMobile ? '添加一条待办任务...' : '添加一条待办任务，按回车立即创建...'}
+          class="flex-1 min-w-0 w-full bg-transparent border-0 outline-none text-[13.5px]"
+          style="color: var(--text-primary);"
+          onkeydown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              submitQuickTask();
+            }
+          }}
+        />
         {#if quickTitle.trim()}
-          <button type="button" class="btn-primary h-7 px-3 text-[12px] ml-1 cursor-pointer" onclick={submitQuickTask}>
+          <button
+            type="button"
+            class="md:hidden btn-primary h-7 px-3 text-[12px] shrink-0 whitespace-nowrap cursor-pointer"
+            onclick={submitQuickTask}
+          >
             添加
           </button>
         {/if}
+      </div>
+
+      <div
+        class="flex items-center justify-between md:justify-end gap-2 pt-2 md:pt-0 border-t md:border-t-0 shrink-0"
+        style="border-color: var(--border-subtle);"
+      >
+        <span class="md:hidden text-[11px]" style="color: var(--text-muted);">快捷设置</span>
+        <div class="flex items-center gap-1 flex-wrap">
+          <button
+            type="button"
+            class="h-6.5 px-2.5 md:px-2 rounded-md text-[11.5px] whitespace-nowrap cursor-pointer transition-colors"
+            style="
+              background: {quickDue === todayKey ? 'var(--accent-soft)' : 'var(--bg-subtle)'};
+              color: {quickDue === todayKey ? 'var(--accent)' : 'var(--text-muted)'};
+            "
+            onclick={() => (quickDue = quickDue === todayKey ? null : todayKey)}
+          >
+            今天
+          </button>
+          <button
+            type="button"
+            class="h-6.5 px-2.5 md:px-2 rounded-md text-[11.5px] whitespace-nowrap cursor-pointer transition-colors"
+            style="
+              background: {quickDue === tomorrowKey ? 'var(--accent-soft)' : 'var(--bg-subtle)'};
+              color: {quickDue === tomorrowKey ? 'var(--accent)' : 'var(--text-muted)'};
+            "
+            onclick={() => (quickDue = quickDue === tomorrowKey ? null : tomorrowKey)}
+          >
+            明天
+          </button>
+          <button
+            type="button"
+            class="h-6.5 px-2.5 md:px-2 rounded-md text-[11.5px] whitespace-nowrap cursor-pointer transition-colors flex items-center gap-1"
+            style="
+              background: {quickPriority === '高' ? 'var(--danger-soft)' : 'var(--bg-subtle)'};
+              color: {quickPriority === '高' ? 'var(--danger)' : 'var(--text-muted)'};
+            "
+            onclick={() => (quickPriority = quickPriority === '高' ? '' : '高')}
+          >
+            <Flag class="w-3 h-3 shrink-0" /> 高优
+          </button>
+          {#if quickTitle.trim()}
+            <button
+              type="button"
+              class="hidden md:inline-flex items-center btn-primary h-7 px-3 text-[12px] ml-1 shrink-0 whitespace-nowrap cursor-pointer"
+              onclick={submitQuickTask}
+            >
+              添加
+            </button>
+          {/if}
+        </div>
       </div>
     </div>
 
     <!-- Filter & Sort Toolbar -->
     <div class="flex flex-wrap items-center justify-between gap-2.5">
       <!-- Smart Tabs -->
-      <div class="flex items-center gap-1 p-0.5 rounded-lg" style="background: var(--bg-subtle); border: 1px solid var(--border-subtle);">
+      <div class="w-full sm:w-auto grid grid-cols-5 sm:flex items-center gap-1 p-0.5 rounded-lg" style="background: var(--bg-subtle); border: 1px solid var(--border-subtle);">
         {#each [['open', '未完成'], ['today', '今天'], ['overdue', '逾期'], ['done', '已完成'], ['all', '全部']] as [k, lbl]}
           {@const active = app.listSmartTab === k}
           <button
             type="button"
-            class="h-7 px-2.5 rounded-md text-[12px] font-medium transition-colors cursor-pointer"
+            class="h-7 px-1.5 sm:px-2.5 rounded-md text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer"
             style="
               background: {active ? 'var(--bg-card)' : 'transparent'};
               color: {active ? (k === 'overdue' ? 'var(--danger)' : 'var(--text-primary)') : 'var(--text-muted)'};
@@ -343,14 +378,14 @@
         {/each}
       </div>
 
-      <!-- Right Controls: Priority + Group/Flat + Sort -->
-      <div class="flex items-center gap-2">
+      <!-- Right Controls: Priority + Group/Flat + Custom Sort Picker -->
+      <div class="w-full sm:w-auto flex flex-wrap items-center justify-between sm:justify-end gap-2">
         <div class="flex items-center gap-1">
           {#each ['高', '中', '低'] as p}
             {@const active = app.priorityFilter === p}
             <button
               type="button"
-              class="h-7 px-2 rounded-md text-[11.5px] cursor-pointer transition-colors"
+              class="h-7 px-2 rounded-md text-[11.5px] whitespace-nowrap cursor-pointer transition-colors"
               style="
                 background: {active ? (p === '高' ? 'var(--danger-soft)' : p === '中' ? 'var(--warning-soft)' : 'var(--accent-soft)') : 'transparent'};
                 color: {active ? (p === '高' ? 'var(--danger)' : p === '中' ? 'var(--warning)' : 'var(--accent)') : 'var(--text-muted)'};
@@ -363,26 +398,26 @@
           {/each}
         </div>
 
-        <button
-          type="button"
-          class="btn-outline h-7 px-2.5 text-[11.5px] cursor-pointer"
-          onclick={() => app.updatePrefs({ flat: !flatMode })}
-        >
-          {flatMode ? '平铺' : '分组'}
-        </button>
-
-        <div class="flex items-center gap-1">
-          <ArrowUpDown class="w-3.5 h-3.5" style="color: var(--text-muted);" />
-          <select
-            value={sortBy}
-            onchange={(e) => app.updatePrefs({ sort_by: e.currentTarget.value })}
-            class="input-base h-7 px-2 text-[11.5px] cursor-pointer"
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            class="btn-outline h-7 px-2.5 text-[11.5px] whitespace-nowrap cursor-pointer"
+            onclick={() => app.updatePrefs({ flat: !flatMode })}
           >
-            <option value="manual">手动排序</option>
-            <option value="due">按截止日</option>
-            <option value="priority">按优先级</option>
-            <option value="created">按创建时间</option>
-          </select>
+            {flatMode ? '平铺' : '分组'}
+          </button>
+
+          <div class="flex items-center gap-1">
+            <ArrowUpDown class="w-3.5 h-3.5 shrink-0" style="color: var(--text-muted);" />
+            <SelectMenu
+              value={sortBy}
+              options={SORT_OPTIONS}
+              title="任务排序方式"
+              size="sm"
+              align="right"
+              onchange={(val) => app.updatePrefs({ sort_by: val })}
+            />
+          </div>
         </div>
       </div>
     </div>
@@ -423,12 +458,16 @@
 
     <!-- Task Sections -->
     {#if filteredTasks.length === 0}
-      <div class="surface-card p-10 text-center space-y-2.5">
+      <div class="surface-card p-8 md:p-10 text-center space-y-2.5">
         <p class="text-[14px]" style="color: var(--text-secondary);">当前视图下没有任务</p>
-        <p class="text-[12.5px]" style="color: var(--text-muted);">在上方输入框直接键入回车，或按 N 打开完整编辑抽屉。</p>
+        <p class="text-[12.5px]" style="color: var(--text-muted);">
+          {app.isMobile
+            ? '在上方输入标题快速添加，或点击下方按钮新建完整任务。'
+            : '在上方输入框直接键入回车，或按 N 打开完整编辑抽屉。'}
+        </p>
         <button
           type="button"
-          class="btn-primary h-8 px-4 text-[12.5px] cursor-pointer mt-1"
+          class="btn-primary h-8.5 px-4 text-[12.5px] cursor-pointer mt-1"
           onclick={() => (app.taskDrawer = { mode: 'new' })}
         >
           新建任务

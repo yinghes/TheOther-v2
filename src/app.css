@@ -6,6 +6,7 @@
    ═══════════════════════════════════════════════════════════════ */
 
 :root {
+  color-scheme: dark;
   --font-sans: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
 
@@ -53,6 +54,7 @@
 }
 
 html.light {
+  color-scheme: light;
   --bg-canvas: #fafafb;
   --bg-sidebar: #f3f4f6;
   --bg-card: #ffffff;
@@ -305,4 +307,14 @@ button, a, [role='button'] {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Hide browser number spinners so custom touch steppers look crisp */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
 }

@@ -46,6 +46,14 @@
   ```
   签名密钥与口令不随仓库分发：把 `theother-release.jks` 放到 `android/app/`，并在 `android/keystore.properties` 写入 `storeFile` / `storePassword` / `keyAlias` / `keyPassword` 后即可产出已签名的 release 包。
 
+### 应用内自动更新（GitHub Releases）
+- 桌面端与 Android 手机端均内置 **GitHub Releases 自动检查与下载更新**（位于「设置与数据 → 应用更新与版本」）：
+  - **Android**：应用内下载带实时进度条的 `.apk`，校验安装包完整性后自动拉起系统安装器覆盖升级。
+  - **Windows**：应用内下载新版便携版 `TheOther.exe`（或 `.msi` 安装包），校验 PE 文件头后自动原子替换并无感重启。
+- **发布新版本流程**：
+  1. 更新版本号（`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`android/app/build.gradle`）并重新编译 `TheOther.exe` 与 `TheOther-Android.apk`。
+  2. 在 GitHub 仓库的 [Releases](https://github.com/yinghes/TheOther-v2/releases) 新建 Release，Tag 填 `v2.x.x`（如 `v2.0.3`），正文写更新日志，并上传附件 `TheOther-Android.apk` 与 `TheOther.exe` 即可被客户端自动检测到。
+
 ## 开源协议
 
 [MIT](./LICENSE) © 2026 yinghes

@@ -1,4 +1,4 @@
-import { api, syncMobileStatusBar } from './api';
+import { api, isCapacitorNative, syncMobileStatusBar } from './api';
 import { playFocusChime } from './sound';
 import { taskTags } from './date';
 import type {
@@ -26,11 +26,19 @@ export interface ToastMessage {
 export interface ContextMenuState {
   x: number;
   y: number;
+  title?: string;
   items: ContextMenuItem[];
+}
+
+function detectInitialMobile(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (isCapacitorNative()) return true;
+  return window.matchMedia('(max-width: 767px)').matches;
 }
 
 class AppStore {
   loaded = $state(false);
+  isMobile = $state(detectInitialMobile());
   payload = $state<FullStatePayload | null>(null);
 
   // Active navigation & filters
@@ -87,6 +95,15 @@ class AppStore {
   }
 
   async init() {
+    if (typeof window !== 'undefined') {
+      const mq = window.matchMedia('(max-width: 767px)');
+      const syncMobile = () => {
+        this.isMobile = isCapacitorNative() || mq.matches;
+      };
+      syncMobile();
+      mq.addEventListener('change', syncMobile);
+    }
+
     const state = await api.getState();
     this.applyFullState(state, true);
     this.loaded = true;
@@ -284,14 +301,14 @@ class AppStore {
     if (this.payload) this.payload = { ...this.payload, focus: snap };
   }
 
-  openContextMenu(e: MouseEvent, items: ContextMenuItem[]) {
+  openContextMenu(e: MouseEvent, items: ContextMenuItem[], title?: string) {
     e.preventDefault();
     e.stopPropagation();
     const menuW = 200;
     const menuH = items.length * 32 + 16;
     const x = Math.min(e.clientX, window.innerWidth - menuW - 8);
     const y = Math.min(e.clientY, window.innerHeight - menuH - 8);
-    this.contextMenu = { x: Math.max(8, x), y: Math.max(8, y), items };
+    this.contextMenu = { x: Math.max(8, x), y: Math.max(8, y), title, items };
   }
 
   closeAllOverlays(): boolean {

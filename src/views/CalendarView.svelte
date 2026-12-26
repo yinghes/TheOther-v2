@@ -294,7 +294,7 @@
       <!-- Habit Overlay Toggle -->
       <button
         type="button"
-        class="hidden sm:inline-flex items-center h-8 px-2.5 rounded-lg text-[12px] cursor-pointer transition-colors"
+        class="inline-flex items-center h-8 px-2.5 rounded-lg text-[12px] cursor-pointer transition-colors shrink-0 whitespace-nowrap"
         style="
           background: {showHabits ? 'var(--accent-soft)' : 'var(--bg-subtle)'};
           color: {showHabits ? 'var(--accent)' : 'var(--text-secondary)'};
@@ -308,7 +308,7 @@
       <!-- Desktop Unscheduled Toggle -->
       <button
         type="button"
-        class="hidden md:flex btn-outline h-8 px-2.5 text-[12px] items-center gap-1.5 cursor-pointer"
+        class="hidden md:flex btn-outline h-8 px-2.5 text-[12px] items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
         title="展开/收起待安排侧栏"
         onclick={() => (showUnscheduled = !showUnscheduled)}
       >
@@ -319,7 +319,7 @@
       <!-- Mobile Unscheduled Sheet Button -->
       <button
         type="button"
-        class="md:hidden btn-outline h-8 px-2.5 text-[12px] flex items-center gap-1 cursor-pointer"
+        class="md:hidden btn-outline h-8 px-2.5 text-[12px] flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
         onclick={() => (mobileUnscheduledOpen = true)}
       >
         <span>待安排 ({unscheduledTasks.length})</span>
@@ -327,10 +327,10 @@
 
       <button
         type="button"
-        class="btn-primary h-8 px-3 text-[12.5px] flex items-center gap-1 cursor-pointer"
+        class="btn-primary h-8 px-3 text-[12.5px] flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
         onclick={() => (app.taskDrawer = { mode: 'new', presetDate: mobileSelectedDay || todayKey })}
       >
-        <Plus class="w-3.5 h-3.5" /> 新建
+        <Plus class="w-3.5 h-3.5 shrink-0" /> 新建
       </button>
     </div>
   </header>
@@ -750,8 +750,9 @@
       </div>
       <input
         type="text"
+        enterkeyhint="done"
         bind:value={quickDayTitle}
-        placeholder="输入任务标题，回车创建..."
+        placeholder={app.isMobile ? '输入任务标题...' : '输入任务标题，回车创建...'}
         class="input-base w-full h-9.5 px-3 text-[13.5px]"
         onkeydown={(e) => {
           if (e.key === 'Enter') submitQuickDayTask();
@@ -800,7 +801,7 @@
         </button>
       </div>
       <div class="text-[12px] shrink-0" style="color: var(--text-muted);">
-        点击「排期」可将任务直接安排到当前选中日期（{mobileSelectedDay}）
+        点击「排到该日」可将任务直接安排到当前选中日期（{mobileSelectedDay}）
       </div>
       <div class="flex-1 overflow-y-auto space-y-2">
         {#if unscheduledTasks.length === 0}

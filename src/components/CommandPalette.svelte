@@ -8,6 +8,7 @@
     Moon,
     Plus,
     Redo2,
+    RefreshCw,
     Search,
     Settings,
     Sun,
@@ -15,8 +16,10 @@
     Trash2,
     TrendingUp,
     Undo2,
+    X,
   } from '@lucide/svelte';
   import { app } from '../lib/store.svelte';
+  import { updater } from '../lib/updater.svelte';
   import { api } from '../lib/api';
   import { matchQuery } from '../lib/search';
   import { habitHit, humanTaskSpan, todayStr } from '../lib/date';
@@ -103,6 +106,18 @@
         },
       },
       {
+        id: 'check-update',
+        label: '检查应用更新 (GitHub)',
+        subtitle: `当前版本 v${updater.currentVersion}`,
+        group: '专注与系统',
+        aliases: 'update check version github release gengxin banben',
+        icon: RefreshCw,
+        run: async () => {
+          app.paletteOpen = false;
+          await updater.checkForUpdate(false);
+        },
+      },
+      {
         id: 'export-json',
         label: '导出完整 JSON 备份',
         group: '专注与系统',
@@ -178,7 +193,13 @@
       items.push({
         id: `habit-${h.id}`,
         label: h.name,
-        subtitle: done ? '今日已完成，回车取消或查看' : '回车立即打卡',
+        subtitle: done
+          ? app.isMobile
+            ? '今日已完成，点击取消打卡'
+            : '今日已完成，回车取消或查看'
+          : app.isMobile
+            ? '点击立即打卡'
+            : '回车立即打卡',
         group: '今日打卡',
         badge: done ? '已打卡' : '待打卡',
         aliases: `habit checkin daka ${h.name}`,
@@ -320,7 +341,7 @@
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
-    class="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4 anim-fade"
+    class="fixed inset-0 z-50 flex items-start justify-center pt-4 sm:pt-[12vh] px-3 sm:px-4 anim-fade"
     style="background: rgba(0, 0, 0, 0.56); backdrop-filter: blur(4px);"
     onclick={() => (app.paletteOpen = false)}
   >
@@ -329,44 +350,62 @@
       onclick={(e) => e.stopPropagation()}
     >
       <!-- Search Input -->
-      <div class="flex items-center gap-3 px-4 h-12 border-b" style="border-color: var(--border-subtle);">
+      <div class="flex items-center gap-2.5 sm:gap-3 px-3.5 sm:px-4 h-12 border-b" style="border-color: var(--border-subtle);">
         <Search class="w-4 h-4 shrink-0" style="color: var(--text-muted);" />
         <input
           bind:this={inputEl}
           bind:value={query}
           type="text"
-          placeholder="搜索任务、习惯、视图或命令（支持拼音首字母，如 dk / qd）..."
-          class="flex-1 bg-transparent border-0 outline-none text-[14px]"
+          enterkeyhint="search"
+          placeholder={app.isMobile ? '搜索任务、习惯或命令（支持拼音）...' : '搜索任务、习惯、视图或命令（支持拼音首字母，如 dk / qd）...'}
+          class="flex-1 min-w-0 bg-transparent border-0 outline-none text-[14px]"
           style="color: var(--text-primary);"
           onkeydown={onKeydown}
         />
-        <span class="kbd-chip">Esc</span>
+        {#if app.isMobile}
+          <button
+            type="button"
+            class="btn-ghost w-7.5 h-7.5 flex items-center justify-center shrink-0 cursor-pointer"
+            aria-label="关闭搜索"
+            onclick={() => (app.paletteOpen = false)}
+          >
+            <X class="w-4 h-4" />
+          </button>
+        {:else}
+          <span class="kbd-chip">Esc</span>
+        {/if}
       </div>
 
       <!-- Results List -->
-      <div class="max-h-[380px] overflow-y-auto p-1.5">
+      <div class="max-h-[58dvh] md:max-h-[380px] overflow-y-auto p-1.5">
         {#each filtered as item, idx (item.id)}
           {@const Icon = item.icon}
           {@const active = idx === selectedIdx}
           {@const armed = armedId === item.id}
           <button
             type="button"
-            class="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-left transition-colors cursor-pointer"
+            class="w-full flex items-center justify-between gap-3 px-3 py-2.5 md:py-2 rounded-lg text-left transition-colors cursor-pointer"
             style="
-              background: {active ? (item.danger ? 'var(--danger-soft)' : 'var(--bg-hover)') : 'transparent'};
+              background: {active && !app.isMobile ? (item.danger ? 'var(--danger-soft)' : 'var(--bg-hover)') : armed ? 'var(--danger-soft)' : 'transparent'};
               color: {item.danger ? 'var(--danger)' : 'var(--text-primary)'};
             "
-            onmouseenter={() => (selectedIdx = idx)}
+            onmouseenter={() => {
+              if (!app.isMobile) selectedIdx = idx;
+            }}
             onclick={() => executeItem(item)}
           >
             <div class="flex items-center gap-2.5 min-w-0 flex-1">
               <Icon
                 class="w-4 h-4 shrink-0"
-                style="color: {item.danger ? 'var(--danger)' : active ? 'var(--accent)' : 'var(--text-muted)'};"
+                style="color: {item.danger ? 'var(--danger)' : active && !app.isMobile ? 'var(--accent)' : 'var(--text-muted)'};"
               />
               <div class="min-w-0 flex-1">
                 <div class="text-[13.5px] font-medium truncate">
-                  {armed ? `再次回车或点击以确认：${item.label}` : item.label}
+                  {armed
+                    ? app.isMobile
+                      ? `再次点击以确认：${item.label}`
+                      : `再次回车或点击以确认：${item.label}`
+                    : item.label}
                 </div>
                 {#if item.subtitle && !armed}
                   <div class="text-[11.5px] truncate" style="color: var(--text-muted);">{item.subtitle}</div>
@@ -383,7 +422,7 @@
                   {item.badge}
                 </span>
               {/if}
-              {#if item.shortcut}
+              {#if item.shortcut && !app.isMobile}
                 <span class="kbd-chip">{item.shortcut}</span>
               {/if}
               <span class="text-[11px] min-w-[44px] text-right" style="color: var(--text-muted);">
@@ -399,11 +438,15 @@
         class="flex items-center justify-between px-4 h-9 text-[11.5px] border-t"
         style="border-color: var(--border-subtle); color: var(--text-muted); background: var(--bg-subtle);"
       >
-        <span class="flex items-center gap-3">
-          <span><span class="kbd-chip mr-1">↑↓</span>选择</span>
-          <span><span class="kbd-chip mr-1">↵</span>执行</span>
-        </span>
-        <span>支持中文 / 拼音 / 英文别名</span>
+        {#if app.isMobile}
+          <span>支持中文 / 拼音首字母快速搜索与新建</span>
+        {:else}
+          <span class="flex items-center gap-3">
+            <span><span class="kbd-chip mr-1">↑↓</span>选择</span>
+            <span><span class="kbd-chip mr-1">↵</span>执行</span>
+          </span>
+          <span>支持中文 / 拼音 / 英文别名</span>
+        {/if}
       </div>
     </div>
   </div>

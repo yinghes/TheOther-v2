@@ -4,17 +4,22 @@
     CheckCircle2,
     Database,
     Download,
+    ExternalLink,
     FolderOpen,
     Keyboard,
+    Loader2,
     Monitor,
     Moon,
     Palette,
+    RefreshCw,
+    Sparkles,
     Sun,
     Timer,
     Trash2,
     Upload,
   } from '@lucide/svelte';
   import { app } from '../lib/store.svelte';
+  import { GITHUB_OWNER, GITHUB_REPO, updater } from '../lib/updater.svelte';
   import { api, isTauri } from '../lib/api';
   import { pad2 } from '../lib/date';
   import type { ImportPreview } from '../lib/types';
@@ -33,6 +38,12 @@
   let reminderTimeValue = $derived(
     prefs ? `${pad2(prefs.reminder_hour)}:${pad2(prefs.reminder_min)}` : '21:30'
   );
+
+  let lastCheckedText = $derived.by(() => {
+    if (!updater.lastCheckedAt) return '';
+    const d = new Date(updater.lastCheckedAt);
+    return `${d.getMonth() + 1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  });
 
   $effect(() => {
     if (prefs?.hotkey) hotkeyDraft = prefs.hotkey;
@@ -113,23 +124,23 @@
       </header>
 
       <!-- 1. Appearance -->
-      <section class="surface-card p-5 space-y-4">
+      <section class="surface-card p-4 md:p-5 space-y-4">
         <div class="flex items-center gap-2 text-[14px] font-semibold">
           <Palette class="w-4 h-4" style="color: var(--accent);" /> 外观与动效
         </div>
 
-        <div class="flex items-center justify-between gap-4">
-          <div>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="min-w-0">
             <div class="text-[13.5px] font-medium">界面主题</div>
             <div class="text-[12px]" style="color: var(--text-muted);">深色黑曜石 / 清爽浅色 / 跟随系统</div>
           </div>
-          <div class="flex p-0.5 rounded-lg shrink-0" style="background: var(--bg-subtle); border: 1px solid var(--border-subtle);">
+          <div class="grid grid-cols-3 sm:flex p-0.5 rounded-lg shrink-0" style="background: var(--bg-subtle); border: 1px solid var(--border-subtle);">
             {#each themeOptions as opt}
               {@const Icon = opt.icon}
               {@const active = prefs.theme_mode === opt.val}
               <button
                 type="button"
-                class="h-8 px-3 rounded-md text-[12.5px] flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                class="h-8 px-2.5 sm:px-3 rounded-md text-[12.5px] flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 style="background: {active ? 'var(--bg-card)' : 'transparent'}; color: {active ? 'var(--text-primary)' : 'var(--text-muted)'};"
                 onclick={() => app.updatePrefs({ theme_mode: opt.val })}
               >
@@ -218,14 +229,14 @@
       {/if}
 
       <!-- 3. Reminders & Focus -->
-      <section class="surface-card p-5 space-y-4">
-        <div class="flex items-center justify-between">
+      <section class="surface-card p-4 md:p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 text-[14px] font-semibold">
-            <Bell class="w-4 h-4" style="color: var(--accent);" /> 提醒与专注计时
+            <Bell class="w-4 h-4 shrink-0" style="color: var(--accent);" /> 提醒与专注计时
           </div>
           <button
             type="button"
-            class="btn-outline h-7.5 px-2.5 text-[12px] cursor-pointer"
+            class="btn-outline h-7.5 px-2.5 text-[12px] shrink-0 whitespace-nowrap cursor-pointer"
             onclick={async () => {
               try {
                 await api.testNotification();
@@ -239,8 +250,8 @@
           </button>
         </div>
 
-        <div class="flex items-center justify-between gap-4">
-          <div>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="min-w-0">
             <div class="text-[13.5px] font-medium">每日习惯打卡提醒</div>
             <div class="text-[12px]" style="color: var(--text-muted);">
               {isTauri()
@@ -248,7 +259,7 @@
                 : '到点弹出手机本地通知提醒今日打卡（锁屏后台也有效）'}
             </div>
           </div>
-          <div class="flex items-center gap-3 shrink-0">
+          <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
             <input
               type="time"
               disabled={!prefs.reminder_enabled}
@@ -256,12 +267,15 @@
               onchange={(e) => onReminderTimeChange(e.currentTarget.value)}
               class="input-base h-8.5 px-2.5 text-[13px] font-mono-num disabled:opacity-40"
             />
-            <input
-              type="checkbox"
-              checked={prefs.reminder_enabled}
-              onchange={(e) => app.updatePrefs({ reminder_enabled: e.currentTarget.checked })}
-              class="w-4 h-4 accent-[var(--accent)] cursor-pointer"
-            />
+            <label class="flex items-center gap-1.5 text-[12.5px] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={prefs.reminder_enabled}
+                onchange={(e) => app.updatePrefs({ reminder_enabled: e.currentTarget.checked })}
+                class="w-4 h-4 accent-[var(--accent)] cursor-pointer"
+              />
+              <span class="sm:hidden" style="color: var(--text-secondary);">开启提醒</span>
+            </label>
           </div>
         </div>
 
@@ -278,15 +292,15 @@
           />
         </label>
 
-        <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t" style="border-color: var(--border-subtle);">
-          <div class="flex items-center gap-2 min-w-0">
-            <Timer class="w-4 h-4 shrink-0" style="color: var(--text-muted);" />
-            <div>
-              <div class="text-[13.5px] font-medium">默认专注时长 & 完成提示音</div>
-              <div class="text-[12px]" style="color: var(--text-muted);">一键专注默认分钟数，以及计时结束时播放柔和提示音</div>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t" style="border-color: var(--border-subtle);">
+          <div class="min-w-0">
+            <div class="text-[13.5px] font-medium flex items-center gap-1.5">
+              <Timer class="w-3.5 h-3.5 shrink-0" style="color: var(--text-muted);" />
+              <span>默认专注时长 & 完成提示音</span>
             </div>
+            <div class="text-[12px]" style="color: var(--text-muted);">一键专注默认分钟数，以及计时结束时播放柔和提示音</div>
           </div>
-          <div class="flex items-center gap-3 shrink-0">
+          <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
             <div class="flex items-center gap-1.5 shrink-0">
               <input
                 type="number"
@@ -312,7 +326,7 @@
       </section>
 
       <!-- 4. Data Backup, Import & Export -->
-      <section class="surface-card p-5 space-y-4">
+      <section class="surface-card p-4 md:p-5 space-y-4">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2 text-[14px] font-semibold">
             <Database class="w-4 h-4" style="color: var(--accent);" /> 数据存储与导入导出
@@ -337,9 +351,9 @@
           {/if}
         </div>
 
-        <div class="rounded-lg px-3 py-2 text-[12px] font-mono-num flex items-center justify-between" style="background: var(--bg-subtle); color: var(--text-secondary);">
-          <span class="truncate">存档位置：{app.payload?.paths.store_file}</span>
-          <span class="inline-flex items-center gap-1 shrink-0 ml-2" style="color: var(--success);">
+        <div class="rounded-lg px-3 py-2 text-[12px] font-mono-num flex flex-wrap items-center justify-between gap-1.5" style="background: var(--bg-subtle); color: var(--text-secondary);">
+          <span class="truncate min-w-0">存档位置：{app.payload?.paths.store_file}</span>
+          <span class="inline-flex items-center gap-1 shrink-0" style="color: var(--success);">
             <CheckCircle2 class="w-3.5 h-3.5" /> 兼容 Schema {app.data?.schema ?? 5}
           </span>
         </div>
@@ -397,7 +411,7 @@
 
       <!-- 5. Projects Management -->
       {#if app.projects.length > 0}
-        <section class="surface-card p-5 space-y-3">
+        <section class="surface-card p-4 md:p-5 space-y-3">
           <div class="text-[14px] font-semibold">清单分类管理</div>
           <div class="divide-y" style="border-color: var(--border-subtle);">
             {#each app.projects as p (p.id)}
@@ -419,6 +433,119 @@
           </div>
         </section>
       {/if}
+
+      <!-- 6. App Version & GitHub Releases Updater -->
+      <section class="surface-card p-4 md:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2 text-[14px] font-semibold">
+            <RefreshCw class="w-4 h-4 shrink-0" style="color: var(--accent);" />
+            <span>应用更新与版本</span>
+            <span
+              class="text-[11px] font-mono-num font-medium px-2 py-0.5 rounded-md"
+              style="background: var(--accent-soft); color: var(--accent);"
+            >
+              v{updater.currentVersion}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            disabled={updater.status === 'checking' || updater.status === 'downloading'}
+            class="btn-primary h-8 px-3 text-[12.5px] flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
+            onclick={() => updater.checkForUpdate(false)}
+          >
+            {#if updater.status === 'checking'}
+              <Loader2 class="w-3.5 h-3.5 animate-spin" /> 检查中...
+            {:else}
+              <RefreshCw class="w-3.5 h-3.5" /> 检查更新
+            {/if}
+          </button>
+        </div>
+
+        <!-- Repo & Platform Info -->
+        <div
+          class="rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[12px]"
+          style="background: var(--bg-subtle); border: 1px solid var(--border-subtle);"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <span style="color: var(--text-muted);">当前平台：{updater.platformLabel}</span>
+            {#if lastCheckedText}
+              <span style="color: var(--text-muted);">· 上次检查 {lastCheckedText}</span>
+            {/if}
+          </div>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1 font-mono-num hover:underline cursor-pointer shrink-0"
+            style="color: var(--accent);"
+            onclick={() => updater.openRepoPage()}
+          >
+            <span>{GITHUB_OWNER}/{GITHUB_REPO}</span>
+            <ExternalLink class="w-3 h-3" />
+          </button>
+        </div>
+
+        <!-- Live Update Status Feedback -->
+        {#if updater.hasUpdate && updater.latest}
+          <div
+            class="rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            style="background: var(--accent-soft); border: 1px solid var(--accent-ring);"
+          >
+            <div class="flex items-start gap-2.5 min-w-0">
+              <Sparkles class="w-4 h-4 shrink-0 mt-0.5" style="color: var(--accent);" />
+              <div class="min-w-0">
+                <div class="text-[13.5px] font-semibold" style="color: var(--text-primary);">
+                  发现新版本 <span class="font-mono-num" style="color: var(--accent);">v{updater.latest.version}</span>
+                </div>
+                <div class="text-[12px] mt-0.5 truncate" style="color: var(--text-secondary);">
+                  {updater.latest.asset ? `可下载：${updater.latest.asset.name}` : '已发布到 GitHub Releases'}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn-primary h-8.5 px-3.5 text-[12.5px] shrink-0 whitespace-nowrap cursor-pointer"
+              onclick={() => (updater.modalOpen = true)}
+            >
+              查看详情并更新
+            </button>
+          </div>
+        {:else if updater.status === 'up-to-date' && updater.infoMessage}
+          <div
+            class="rounded-xl px-3.5 py-2.5 text-[12.5px] flex items-center gap-2"
+            style="background: var(--success-soft); color: var(--success);"
+          >
+            <CheckCircle2 class="w-4 h-4 shrink-0" />
+            <span>{updater.infoMessage}</span>
+          </div>
+        {:else if updater.status === 'error' && updater.errorMessage}
+          <div
+            class="rounded-xl px-3.5 py-2.5 text-[12px] flex flex-wrap items-center justify-between gap-2"
+            style="background: var(--danger-soft); color: var(--danger);"
+          >
+            <span class="break-words flex-1 min-w-0">{updater.errorMessage}</span>
+            <button
+              type="button"
+              class="btn-outline h-7 px-2.5 text-[11.5px] shrink-0 whitespace-nowrap cursor-pointer"
+              onclick={() => updater.openReleasesPage()}
+            >
+              前往 GitHub 查看
+            </button>
+          </div>
+        {/if}
+
+        <label class="flex items-center justify-between gap-4 pt-3 border-t cursor-pointer" style="border-color: var(--border-subtle);">
+          <div>
+            <div class="text-[13.5px] font-medium">启动时自动检查更新</div>
+            <div class="text-[12px]" style="color: var(--text-muted);">每隔 6 小时静默检测 GitHub Releases 新版本（发现更新仅温和提示）</div>
+          </div>
+          <input
+            type="checkbox"
+            checked={updater.autoCheck}
+            onchange={(e) => updater.setAutoCheck(e.currentTarget.checked)}
+            class="w-4 h-4 accent-[var(--accent)] cursor-pointer shrink-0"
+          />
+        </label>
+      </section>
     </div>
   </div>
 {/if}
@@ -446,7 +573,9 @@
       </div>
 
       <p class="text-[12px]" style="color: var(--text-secondary);">
-        「合并导入」会保留现有数据并去重追加；「整库覆盖」会替换全部任务与习惯（覆盖前自动备份且可 Ctrl+Z 撤销）。
+        {app.isMobile
+          ? '「合并导入」会保留现有数据并去重追加；「整库覆盖」会替换全部任务与习惯（覆盖前自动备份且支持撤销）。'
+          : '「合并导入」会保留现有数据并去重追加；「整库覆盖」会替换全部任务与习惯（覆盖前自动备份且可 Ctrl+Z 撤销）。'}
       </p>
 
       <div class="flex items-center justify-end gap-2">

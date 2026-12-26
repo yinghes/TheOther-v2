@@ -90,27 +90,31 @@
   }
 
   function openCardMenu(e: MouseEvent, t: Task) {
-    app.openContextMenu(e, [
-      { label: '标记已完成', onClick: () => app.toggleTask(t.id) },
-      { label: '编辑详情', onClick: () => (app.taskDrawer = { mode: 'edit', id: t.id }) },
-      {
-        label: '开始专注',
-        onClick: async () => {
-          await app.startFocus('countdown', app.prefs?.focus_default_mins ?? 25, {
-            kind: 'task',
-            id: t.id,
-            title: t.title,
-          });
-          app.focusPopoverOpen = true;
+    app.openContextMenu(
+      e,
+      [
+        { label: '标记已完成', onClick: () => app.toggleTask(t.id) },
+        { label: '编辑详情', onClick: () => (app.taskDrawer = { mode: 'edit', id: t.id }) },
+        {
+          label: '开始专注',
+          onClick: async () => {
+            await app.startFocus('countdown', app.prefs?.focus_default_mins ?? 25, {
+              kind: 'task',
+              id: t.id,
+              title: t.title,
+            });
+            app.focusPopoverOpen = true;
+          },
         },
-      },
-      { label: '', divider: true },
-      { label: '移至今天', onClick: () => app.restageTask(t.id, 'today') },
-      { label: '移至之后', onClick: () => app.restageTask(t.id, 'later') },
-      { label: '移至待安排', onClick: () => app.restageTask(t.id, 'unscheduled') },
-      { label: '', divider: true },
-      { label: '删除任务', danger: true, onClick: () => app.deleteTask(t.id) },
-    ]);
+        { label: '', divider: true },
+        { label: '移至今天', onClick: () => app.restageTask(t.id, 'today') },
+        { label: '移至之后', onClick: () => app.restageTask(t.id, 'later') },
+        { label: '移至待安排', onClick: () => app.restageTask(t.id, 'unscheduled') },
+        { label: '', divider: true },
+        { label: '删除任务', danger: true, onClick: () => app.deleteTask(t.id) },
+      ],
+      t.title
+    );
   }
 </script>
 
@@ -139,10 +143,10 @@
       </div>
       <button
         type="button"
-        class="btn-primary h-8.5 px-3 md:px-3.5 text-[12.5px] md:text-[13px] flex items-center gap-1.5 cursor-pointer"
+        class="btn-primary h-8.5 px-3 md:px-3.5 text-[12.5px] md:text-[13px] flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
         onclick={() => (app.taskDrawer = { mode: 'new' })}
       >
-        <Plus class="w-4 h-4" /> 新建任务
+        <Plus class="w-4 h-4 shrink-0" /> 新建任务
       </button>
     </div>
   </header>
@@ -155,7 +159,7 @@
         {@const cnt = tasksIn(col.id).length}
         <button
           type="button"
-          class="h-8.5 rounded-lg text-[12px] font-medium flex items-center justify-center gap-1 cursor-pointer transition-colors"
+          class="h-8.5 px-1 rounded-lg text-[11.5px] font-medium flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
           style="
             background: {active ? 'var(--bg-card)' : 'transparent'};
             color: {active ? col.color : 'var(--text-muted)'};

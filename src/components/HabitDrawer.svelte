@@ -114,6 +114,7 @@
             bind:this={nameInputEl}
             bind:value={name}
             type="text"
+            enterkeyhint="done"
             placeholder="例如：阅读 30 分钟、喝水 8 杯..."
             class="input-base w-full px-3 py-2.5 text-[15px] font-medium"
             onkeydown={(e) => {
@@ -131,7 +132,7 @@
           <div class="grid grid-cols-2 gap-1.5 p-1 rounded-lg" style="background: var(--bg-subtle); border: 1px solid var(--border-subtle);">
             <button
               type="button"
-              class="h-8 rounded-md text-[12.5px] font-medium cursor-pointer transition-colors"
+              class="h-8 px-2 rounded-md text-[12px] sm:text-[12.5px] font-medium whitespace-nowrap truncate cursor-pointer transition-colors"
               style="background: {scheduleMode === 'flexible' ? 'var(--bg-card)' : 'transparent'}; color: {scheduleMode === 'flexible' ? 'var(--text-primary)' : 'var(--text-muted)'};"
               onclick={() => (scheduleMode = 'flexible')}
             >
@@ -139,11 +140,11 @@
             </button>
             <button
               type="button"
-              class="h-8 rounded-md text-[12.5px] font-medium cursor-pointer transition-colors"
+              class="h-8 px-2 rounded-md text-[12px] sm:text-[12.5px] font-medium whitespace-nowrap truncate cursor-pointer transition-colors"
               style="background: {scheduleMode === 'weekdays' ? 'var(--bg-card)' : 'transparent'}; color: {scheduleMode === 'weekdays' ? 'var(--text-primary)' : 'var(--text-muted)'};"
               onclick={() => (scheduleMode = 'weekdays')}
             >
-              指定星期（休息日不断连）
+              指定星期 · 休不断连
             </button>
           </div>
 
@@ -225,22 +226,22 @@
 
         <!-- Existing habit stats & lifecycle controls -->
         {#if editingHabit}
-          <div class="rounded-xl p-3.5 grid grid-cols-4 gap-2 text-center" style="background: var(--bg-subtle); border: 1px solid var(--border-subtle);">
+          <div class="rounded-xl p-3 sm:p-3.5 grid grid-cols-4 gap-1.5 sm:gap-2 text-center" style="background: var(--bg-subtle); border: 1px solid var(--border-subtle);">
             <div>
               <div class="text-[11px]" style="color: var(--text-muted);">累计天数</div>
-              <div class="text-[17px] font-semibold font-mono-num mt-0.5">{editingHabit.marks.length}</div>
+              <div class="text-[15px] sm:text-[17px] font-semibold font-mono-num mt-0.5">{editingHabit.marks.length}</div>
             </div>
             <div>
               <div class="text-[11px]" style="color: var(--text-muted);">当前连续</div>
-              <div class="text-[17px] font-semibold font-mono-num mt-0.5" style="color: var(--accent);">{habitStreak(editingHabit)}</div>
+              <div class="text-[15px] sm:text-[17px] font-semibold font-mono-num mt-0.5" style="color: var(--accent);">{habitStreak(editingHabit)}</div>
             </div>
             <div>
               <div class="text-[11px]" style="color: var(--text-muted);">历史最长</div>
-              <div class="text-[17px] font-semibold font-mono-num mt-0.5">{habitBestStreak(editingHabit)}</div>
+              <div class="text-[15px] sm:text-[17px] font-semibold font-mono-num mt-0.5">{habitBestStreak(editingHabit)}</div>
             </div>
             <div>
               <div class="text-[11px]" style="color: var(--text-muted);">累计专注</div>
-              <div class="text-[17px] font-semibold font-mono-num mt-0.5">{formatFocusHours(habitTotalFocus(editingHabit))}</div>
+              <div class="text-[15px] sm:text-[17px] font-semibold font-mono-num mt-0.5">{formatFocusHours(habitTotalFocus(editingHabit))}</div>
             </div>
           </div>
 
@@ -300,7 +301,13 @@
               }}
             >
               <Trash2 class="w-3.5 h-3.5" />
-              <span>{armedDelete ? '再次点击确认彻底删除（支持 Ctrl+Z 撤销）' : '删除习惯及历史记录'}</span>
+              <span>
+                {armedDelete
+                  ? app.isMobile
+                    ? '再次点击确认彻底删除（删除后可撤销）'
+                    : '再次点击确认彻底删除（支持 Ctrl+Z 撤销）'
+                  : '删除习惯及历史记录'}
+              </span>
             </button>
           </div>
         {/if}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChevronLeft, ChevronRight, Clock, Flame, Plus, RotateCcw, Trophy } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, Clock, Flame, Plus, RotateCcw, Trophy, X } from '@lucide/svelte';
   import { app } from '../lib/store.svelte';
   import {
     WEEKDAY_CN,
@@ -27,6 +27,18 @@
     count: number;
     details: Array<{ name: string; note?: string; focus?: number }>;
   } | null>(null);
+  let selectedCell = $state<{
+    key: string;
+    count: number;
+    details: Array<{ name: string; note?: string; focus?: number }>;
+  } | null>(null);
+  let heatmapScrollEl = $state<HTMLDivElement | null>(null);
+
+  $effect(() => {
+    if (heatmapScrollEl && selectedYear === today.getFullYear()) {
+      heatmapScrollEl.scrollLeft = heatmapScrollEl.scrollWidth;
+    }
+  });
 
   let allHabits = $derived(app.habits);
   let activeCount = $derived(allHabits.filter((h) => !h.archived).length);
@@ -163,59 +175,59 @@
 <div class="h-full overflow-y-auto">
   <div class="max-w-[960px] mx-auto px-4 py-4 md:px-6 md:py-6 space-y-5 md:space-y-6">
     <!-- Header (consistent across views — includes New Habit CTA!) -->
-    <header class="flex items-center justify-between">
-      <div>
-        <h1 class="text-[22px] font-semibold tracking-tight">记录</h1>
-        <p class="text-[12.5px] mt-0.5" style="color: var(--text-muted);">
+    <header class="flex items-start sm:items-center justify-between gap-3">
+      <div class="min-w-0 flex-1">
+        <h1 class="text-[20px] md:text-[22px] font-semibold tracking-tight">记录</h1>
+        <p class="text-[12px] md:text-[12.5px] mt-0.5 leading-snug" style="color: var(--text-muted);">
           所有历史打卡与专注账本（含已结束习惯）
         </p>
       </div>
       <button
         type="button"
-        class="btn-primary h-8.5 px-3.5 text-[13px] flex items-center gap-1.5 cursor-pointer"
+        class="btn-primary h-8.5 px-3 md:px-3.5 text-[12.5px] md:text-[13px] flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
         onclick={() => (app.habitDrawer = { mode: 'new' })}
       >
-        <Plus class="w-4 h-4" /> 新建习惯
+        <Plus class="w-4 h-4 shrink-0" /> 新建习惯
       </button>
     </header>
 
     <!-- 4 Crisp KPI Cards -->
     <section class="grid grid-cols-2 md:grid-cols-4 gap-3">
-      <div class="surface-card p-4">
+      <div class="surface-card p-3.5 md:p-4">
         <div class="text-[12px]" style="color: var(--text-muted);">累计打卡天数</div>
-        <div class="text-[28px] font-semibold font-mono-num tracking-tight mt-1">{distinctDays}</div>
-        <div class="text-[11.5px] mt-1" style="color: var(--text-muted);">进行中 {activeCount} / 共 {allHabits.length} 项</div>
+        <div class="text-[24px] md:text-[28px] font-semibold font-mono-num tracking-tight mt-1">{distinctDays}</div>
+        <div class="text-[11.5px] mt-1 truncate" style="color: var(--text-muted);">进行中 {activeCount} / 共 {allHabits.length} 项</div>
       </div>
 
-      <div class="surface-card p-4">
+      <div class="surface-card p-3.5 md:p-4">
         <div class="text-[12px]" style="color: var(--text-muted);">总打卡次数</div>
-        <div class="text-[28px] font-semibold font-mono-num tracking-tight mt-1">{totalMarks}</div>
-        <div class="text-[11.5px] mt-1" style="color: var(--text-muted);">每次达标均记入账本</div>
+        <div class="text-[24px] md:text-[28px] font-semibold font-mono-num tracking-tight mt-1">{totalMarks}</div>
+        <div class="text-[11.5px] mt-1 truncate" style="color: var(--text-muted);">每次达标均记入账本</div>
       </div>
 
-      <div class="surface-card p-4">
+      <div class="surface-card p-3.5 md:p-4">
         <div class="flex items-center gap-1.5 text-[12px]" style="color: var(--text-muted);">
-          <Flame class="w-3.5 h-3.5" style="color: var(--warning);" /> 最长连续
+          <Flame class="w-3.5 h-3.5 shrink-0" style="color: var(--warning);" /> 最长连续
         </div>
-        <div class="text-[28px] font-semibold font-mono-num tracking-tight mt-1" style="color: var(--accent);">
+        <div class="text-[24px] md:text-[28px] font-semibold font-mono-num tracking-tight mt-1" style="color: var(--accent);">
           {maxBestStreak}<span class="text-[13px] font-normal ml-1" style="color: var(--text-muted);">天</span>
         </div>
-        <div class="text-[11.5px] mt-1" style="color: var(--text-muted);">跨习惯历史峰值</div>
+        <div class="text-[11.5px] mt-1 truncate" style="color: var(--text-muted);">跨习惯历史峰值</div>
       </div>
 
-      <div class="surface-card p-4">
+      <div class="surface-card p-3.5 md:p-4">
         <div class="flex items-center gap-1.5 text-[12px]" style="color: var(--text-muted);">
-          <Clock class="w-3.5 h-3.5" style="color: var(--success);" /> 累计专注时长
+          <Clock class="w-3.5 h-3.5 shrink-0" style="color: var(--success);" /> 累计专注时长
         </div>
-        <div class="text-[28px] font-semibold font-mono-num tracking-tight mt-1">
+        <div class="text-[24px] md:text-[28px] font-semibold font-mono-num tracking-tight mt-1">
           {formatFocusHours(totalFocusMins)}
         </div>
-        <div class="text-[11.5px] mt-1" style="color: var(--text-muted);">习惯 + 任务 + 自由专注</div>
+        <div class="text-[11.5px] mt-1 truncate" style="color: var(--text-muted);">习惯 + 任务 + 自由专注</div>
       </div>
     </section>
 
     <!-- Full-Year Heatmap -->
-    <section class="surface-card p-5 space-y-4">
+    <section class="surface-card p-4 md:p-5 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2">
           <span class="text-[14px] font-semibold font-mono-num">{selectedYear} 年热力图</span>
@@ -270,7 +282,7 @@
       </div>
 
       <!-- Heatmap Grid -->
-      <div class="overflow-x-auto pb-1">
+      <div bind:this={heatmapScrollEl} class="overflow-x-auto pb-1">
         <div class="inline-flex gap-1.5">
           <!-- Weekday labels -->
           <div class="flex flex-col justify-between pt-5 pb-0.5 text-[10px] w-4 shrink-0" style="color: var(--text-muted);">
@@ -290,11 +302,27 @@
                   {#if !cell.inYear || cell.isFuture}
                     <div class="w-[12px] h-[12px] rounded-[2.5px] opacity-0"></div>
                   {:else}
+                    <!-- svelte-ignore a11y_click_events_have_key_events -->
                     <!-- svelte-ignore a11y_no_static_element_interactions -->
                     <div
-                      class="w-[12px] h-[12px] rounded-[2.5px] transition-transform hover:scale-125 cursor-default"
-                      style="background: {heatColor(cell.count)};"
+                      class="w-[12px] h-[12px] rounded-[2.5px] transition-transform hover:scale-125 cursor-pointer"
+                      style="
+                        background: {heatColor(cell.count)};
+                        outline: {selectedCell?.key === cell.key ? '1.5px solid var(--text-primary)' : 'none'};
+                      "
+                      onclick={() => {
+                        if (selectedCell?.key === cell.key) {
+                          selectedCell = null;
+                        } else {
+                          selectedCell = {
+                            key: cell.key,
+                            count: cell.count,
+                            details: dayMap.get(cell.key) ?? [],
+                          };
+                        }
+                      }}
                       onmouseenter={(e) => {
+                        if (app.isMobile) return;
                         hoverCell = {
                           key: cell.key,
                           x: e.clientX,
@@ -304,6 +332,7 @@
                         };
                       }}
                       onmousemove={(e) => {
+                        if (app.isMobile) return;
                         if (hoverCell) hoverCell = { ...hoverCell, x: e.clientX, y: e.clientY };
                       }}
                       onmouseleave={() => (hoverCell = null)}
@@ -316,30 +345,116 @@
         </div>
       </div>
 
+      <!-- Mobile / Click Selected Cell Detail Strip -->
+      {#if selectedCell}
+        <div class="rounded-lg px-3 py-2 text-[12px] flex items-start justify-between gap-2 anim-fade" style="background: var(--bg-subtle); border: 1px solid var(--border-subtle);">
+          <div class="space-y-0.5 min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="font-mono-num font-semibold">{selectedCell.key}</span>
+              <span style="color: {selectedCell.details.length > 0 ? 'var(--accent)' : 'var(--text-muted)'};">
+                {selectedCell.details.length > 0 ? `完成 ${selectedCell.details.length} 项习惯` : '无打卡记录'}
+              </span>
+            </div>
+            {#each selectedCell.details as d}
+              <div class="text-[11.5px]" style="color: var(--text-secondary);">
+                · {d.name}{#if d.focus} ({d.focus}m){/if}{#if d.note} 「{d.note}」{/if}
+              </div>
+            {/each}
+          </div>
+          <button type="button" class="btn-ghost w-6 h-6 flex items-center justify-center shrink-0 cursor-pointer" onclick={() => (selectedCell = null)}>
+            <X class="w-3.5 h-3.5" />
+          </button>
+        </div>
+      {/if}
+
       <!-- Legend -->
-      <div class="flex items-center justify-end gap-1.5 text-[11px]" style="color: var(--text-muted);">
-        <span>少</span>
-        {#each ['var(--heat-0)', 'var(--heat-1)', 'var(--heat-2)', 'var(--heat-3)', 'var(--heat-4)'] as bg}
-          <span class="w-3 h-3 rounded-[2.5px]" style="background: {bg};"></span>
-        {/each}
-        <span>多</span>
+      <div class="flex items-center justify-between gap-2 text-[11px]" style="color: var(--text-muted);">
+        <span class="md:hidden">左右滑动查看 · 点击格子看详情</span>
+        <span class="hidden md:inline"></span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span>少</span>
+          {#each ['var(--heat-0)', 'var(--heat-1)', 'var(--heat-2)', 'var(--heat-3)', 'var(--heat-4)'] as bg}
+            <span class="w-3 h-3 rounded-[2.5px]" style="background: {bg};"></span>
+          {/each}
+          <span>多</span>
+        </div>
       </div>
     </section>
 
-    <!-- Aligned Full-Width Habit Ledger Table (Zero Empty Canyon!) -->
+    <!-- Aligned Full-Width Habit Ledger Table (Desktop) + Structured Cards (Mobile) -->
     <section class="surface-card overflow-hidden">
-      <div class="px-5 py-3.5 border-b flex items-center justify-between" style="border-color: var(--border-subtle);">
+      <div class="px-4 md:px-5 py-3.5 border-b flex flex-wrap items-center justify-between gap-1.5" style="border-color: var(--border-subtle);">
         <span class="text-[14px] font-semibold">习惯台账</span>
-        <span class="text-[12px]" style="color: var(--text-muted);">覆盖率 = 打卡天数 ÷ 首末跨度</span>
+        <span class="text-[11.5px] md:text-[12px]" style="color: var(--text-muted);">覆盖率 = 打卡天数 ÷ 首末跨度</span>
       </div>
 
       {#if ledgerRows.length === 0}
         <div class="p-8 text-center text-[13px]" style="color: var(--text-muted);">暂无习惯记录</div>
       {:else}
-        <div class="overflow-x-auto">
+        <!-- Mobile Card Ledger (Zero awkward horizontal table scrolling!) -->
+        <div class="md:hidden divide-y" style="border-color: var(--border-subtle);">
+          {#each ledgerRows as h (h.id)}
+            {@const cov = Math.round(habitCoverage(h) * 100)}
+            {@const best = habitBestStreak(h)}
+            {@const fmins = habitTotalFocus(h)}
+            <div class="p-4 space-y-2.5" style="opacity: {h.archived ? 0.72 : 1};">
+              <div class="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  class="text-[14px] font-medium text-left truncate min-w-0 cursor-pointer"
+                  onclick={() => (app.habitDrawer = { mode: 'edit', id: h.id })}
+                >
+                  {h.name}
+                </button>
+                {#if h.archived}
+                  <button
+                    type="button"
+                    class="btn-outline h-7 px-2.5 text-[11.5px] inline-flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer"
+                    onclick={() => app.resumeHabit(h.id)}
+                  >
+                    <RotateCcw class="w-3 h-3" /> 恢复
+                  </button>
+                {:else}
+                  <span class="text-[11px] px-2 py-0.5 rounded-md shrink-0 whitespace-nowrap" style="background: var(--success-soft); color: var(--success);">
+                    进行中
+                  </span>
+                {/if}
+              </div>
+
+              <div class="flex items-center gap-2.5">
+                <div class="flex-1 h-1.5 rounded-full overflow-hidden" style="background: var(--bg-active);">
+                  <div
+                    class="h-full rounded-full"
+                    style="width: {cov}%; background: {cov >= 80 ? 'var(--success)' : 'var(--accent)'};"
+                  ></div>
+                </div>
+                <span class="font-mono-num text-[12px] shrink-0" style="color: {cov >= 80 ? 'var(--success)' : 'var(--text-secondary)'};">
+                  覆盖率 {cov}%
+                </span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] font-mono-num" style="color: var(--text-muted);">
+                <span>累计 {h.marks.length} 天</span>
+                <span>最长 {best} 天</span>
+                {#if fmins > 0}
+                  <span style="color: var(--accent);">专注 {formatFocusHours(fmins)}</span>
+                {/if}
+                {#if h.marks.length > 0}
+                  <span>最近 {lastMark(h)}</span>
+                  <span>起止 {firstMark(h)}–{h.ended ? h.ended.slice(5).replace('-', '.') : '今'}</span>
+                {:else}
+                  <span>尚未打卡</span>
+                {/if}
+              </div>
+            </div>
+          {/each}
+        </div>
+
+        <!-- Desktop Table Ledger -->
+        <div class="hidden md:block overflow-x-auto">
           <table class="w-full text-left border-collapse text-[13px]">
             <thead>
-              <tr class="border-b text-[11.5px]" style="border-color: var(--border-subtle); color: var(--text-muted); background: var(--bg-subtle);">
+              <tr class="border-b text-[11.5px] whitespace-nowrap" style="border-color: var(--border-subtle); color: var(--text-muted); background: var(--bg-subtle);">
                 <th class="py-2.5 pl-5 pr-3 font-medium">习惯</th>
                 <th class="py-2.5 px-3 font-medium">起止</th>
                 <th class="py-2.5 px-3 font-medium text-right">天数</th>
@@ -356,7 +471,7 @@
                 {@const best = habitBestStreak(h)}
                 {@const fmins = habitTotalFocus(h)}
                 <tr
-                  class="border-b last:border-b-0 transition-colors hover:bg-white/[0.02]"
+                  class="border-b last:border-b-0 transition-colors hover:bg-white/[0.02] whitespace-nowrap"
                   style="border-color: var(--border-subtle); opacity: {h.archived ? 0.7 : 1};"
                 >
                   <td class="py-3 pl-5 pr-3 font-medium">
@@ -418,7 +533,7 @@
     <!-- Focus Session History (Habits + Tasks + Free!) -->
     {#if recentSessions.length > 0}
       <section class="surface-card overflow-hidden">
-        <div class="px-5 py-3.5 border-b flex items-center justify-between" style="border-color: var(--border-subtle);">
+        <div class="px-4 md:px-5 py-3.5 border-b flex items-center justify-between" style="border-color: var(--border-subtle);">
           <span class="text-[14px] font-semibold flex items-center gap-2">
             <Trophy class="w-4 h-4" style="color: var(--accent);" /> 最近专注记录
           </span>
@@ -426,7 +541,7 @@
         </div>
         <div class="divide-y" style="border-color: var(--border-subtle);">
           {#each recentSessions as sess (sess.id)}
-            <div class="px-5 py-2.5 flex items-center justify-between gap-3 text-[13px]">
+            <div class="px-4 md:px-5 py-2.5 flex items-center justify-between gap-3 text-[13px]">
               <div class="flex items-center gap-2.5 min-w-0">
                 <span
                   class="text-[11px] px-1.5 py-0.5 rounded shrink-0"

@@ -10,6 +10,7 @@
     X,
   } from '@lucide/svelte';
   import { app } from '../lib/store.svelte';
+  import { updater } from '../lib/updater.svelte';
   import { formatDurationSecs } from '../lib/date';
 
   const PROJECT_COLORS = ['#7C6FF7', '#34D399', '#FBBF24', '#F87171', '#38BDF8', '#EC4899'];
@@ -125,12 +126,15 @@
 
       <button
         type="button"
-        class="btn-ghost w-8.5 h-8.5 flex items-center justify-center cursor-pointer"
+        class="relative btn-ghost w-8.5 h-8.5 flex items-center justify-center cursor-pointer"
         style={app.page === 'settings' ? 'background: var(--accent-soft); color: var(--accent);' : ''}
         aria-label="设置与数据"
         onclick={() => app.setPage('settings')}
       >
         <Settings class="w-4 h-4" />
+        {#if updater.hasUpdate}
+          <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full" style="background: var(--success);"></span>
+        {/if}
       </button>
     </div>
   </div>

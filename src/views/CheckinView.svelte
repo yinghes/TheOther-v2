@@ -14,6 +14,7 @@
     Plus,
     RotateCcw,
     Timer,
+    X,
   } from '@lucide/svelte';
   import { app } from '../lib/store.svelte';
   import {
@@ -44,6 +45,16 @@
   let showImportPop = $state(false);
   let dragHabitId = $state<number | null>(null);
   let dragOverId = $state<number | null>(null);
+  let selected30Day = $state<{
+    habitId: number;
+    habitName: string;
+    key: string;
+    hit: boolean;
+    skip: boolean;
+    cnt: number;
+    target: number;
+    note?: string;
+  } | null>(null);
 
   const today = $derived(todayDate());
   const todayKey = $derived(toDateStr(today));
@@ -89,41 +100,45 @@
 
   function handleHabitContextMenu(e: MouseEvent, h: Habit) {
     const skipped = habitIsSkipped(h, todayKey);
-    app.openContextMenu(e, [
-      {
-        label: '编辑习惯设置',
-        onClick: () => (app.habitDrawer = { mode: 'edit', id: h.id }),
-      },
-      {
-        label: '开始专注计时',
-        onClick: async () => {
-          await app.startFocus('countdown', app.prefs?.focus_default_mins ?? 25, {
-            kind: 'habit',
-            id: h.id,
-            title: h.name,
-          });
-          app.focusPopoverOpen = true;
+    app.openContextMenu(
+      e,
+      [
+        {
+          label: '编辑习惯设置',
+          onClick: () => (app.habitDrawer = { mode: 'edit', id: h.id }),
         },
-      },
-      {
-        label: '记录今日备注',
-        onClick: () => startEditNote(h),
-      },
-      {
-        label: skipped ? '取消今日休息日' : '标记今日休息（不断连）',
-        onClick: () => app.toggleHabitSkip(h.id, todayKey),
-      },
-      { label: '', divider: true },
-      {
-        label: '结束打卡（保留历史）',
-        onClick: () => app.archiveHabit(h.id),
-      },
-      {
-        label: '删除习惯',
-        danger: true,
-        onClick: () => app.deleteHabit(h.id),
-      },
-    ]);
+        {
+          label: '开始专注计时',
+          onClick: async () => {
+            await app.startFocus('countdown', app.prefs?.focus_default_mins ?? 25, {
+              kind: 'habit',
+              id: h.id,
+              title: h.name,
+            });
+            app.focusPopoverOpen = true;
+          },
+        },
+        {
+          label: '记录今日备注',
+          onClick: () => startEditNote(h),
+        },
+        {
+          label: skipped ? '取消今日休息日' : '标记今日休息（不断连）',
+          onClick: () => app.toggleHabitSkip(h.id, todayKey),
+        },
+        { label: '', divider: true },
+        {
+          label: '结束打卡（保留历史）',
+          onClick: () => app.archiveHabit(h.id),
+        },
+        {
+          label: '删除习惯',
+          danger: true,
+          onClick: () => app.deleteHabit(h.id),
+        },
+      ],
+      h.name
+    );
   }
 
   async function onDropHabit(targetId: number) {
@@ -172,31 +187,31 @@
         {/if}
       </div>
 
-      <div class="flex items-center gap-2 relative">
+      <div class="flex items-center gap-2 relative shrink-0">
         {#if importableTasks.length > 0}
           <button
             type="button"
-            class="btn-outline h-8.5 px-2.5 md:px-3 text-[12px] md:text-[12.5px] flex items-center gap-1.5 cursor-pointer"
+            class="btn-outline h-8.5 px-2.5 md:px-3 text-[12px] md:text-[12.5px] flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
             onclick={() => (showImportPop = !showImportPop)}
           >
-            <ArrowDownToLine class="w-3.5 h-3.5" />
+            <ArrowDownToLine class="w-3.5 h-3.5 shrink-0" />
             <span class="hidden sm:inline">从待办导入 ({importableTasks.length})</span>
             <span class="sm:hidden">导入 ({importableTasks.length})</span>
           </button>
         {/if}
         <button
           type="button"
-          class="btn-primary h-8.5 px-3 md:px-3.5 text-[12.5px] md:text-[13px] flex items-center gap-1.5 cursor-pointer"
+          class="btn-primary h-8.5 px-3 md:px-3.5 text-[12.5px] md:text-[13px] flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
           onclick={() => (app.habitDrawer = { mode: 'new' })}
         >
-          <Plus class="w-4 h-4" /> 新建习惯
+          <Plus class="w-4 h-4 shrink-0" /> 新建习惯
         </button>
 
         {#if showImportPop}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <!-- svelte-ignore a11y_no_static_element_interactions -->
           <div class="fixed inset-0 z-30" onclick={() => (showImportPop = false)}></div>
-          <div class="surface-popover absolute right-0 top-10 z-40 w-80 p-2 space-y-1 anim-pop">
+          <div class="surface-popover absolute right-0 top-10 z-40 w-[min(20rem,calc(100vw-2rem))] p-2 space-y-1 anim-pop">
             <div class="px-2 py-1 text-[11.5px]" style="color: var(--text-muted);">
               选择一条未完成待办转为习惯（从清单移出，支持撤销）
             </div>
@@ -219,45 +234,68 @@
       </div>
     </header>
 
-    <!-- Inline Quick-Add Habit Bar -->
+    <!-- Inline Quick-Add Habit Bar (Stacks cleanly on mobile so chips never overflow!) -->
     <div
-      class="surface-card flex items-center gap-2 px-3 h-11 transition-colors"
+      class="surface-card flex flex-col md:flex-row md:items-center gap-2 px-3 py-2.5 md:py-0 md:h-11 transition-colors overflow-hidden"
       style="border-color: {quickName.trim() ? 'var(--accent-ring)' : 'var(--border-subtle)'};"
     >
-      <Plus class="w-4 h-4 shrink-0" style="color: var(--text-muted);" />
-      <input
-        type="text"
-        bind:value={quickName}
-        placeholder="快速添加一个新习惯，按回车立即创建..."
-        class="flex-1 bg-transparent border-0 outline-none text-[13.5px]"
-        style="color: var(--text-primary);"
-        onkeydown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            submitQuickHabit();
-          }
-        }}
-      />
-      <div class="flex items-center gap-1 shrink-0">
-        {#each [1, 3, 8] as t}
+      <div class="flex items-center gap-2 flex-1 min-w-0">
+        <Plus class="w-4 h-4 shrink-0" style="color: var(--text-muted);" />
+        <input
+          type="text"
+          enterkeyhint="done"
+          bind:value={quickName}
+          placeholder={app.isMobile ? '快速添加一个新习惯...' : '快速添加一个新习惯，按回车立即创建...'}
+          class="flex-1 min-w-0 w-full bg-transparent border-0 outline-none text-[13.5px]"
+          style="color: var(--text-primary);"
+          onkeydown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              submitQuickHabit();
+            }
+          }}
+        />
+        {#if quickName.trim()}
           <button
             type="button"
-            class="h-6.5 px-2 rounded-md text-[11.5px] font-mono-num cursor-pointer transition-colors"
-            style="
-              background: {quickTarget === t ? 'var(--accent-soft)' : 'var(--bg-subtle)'};
-              color: {quickTarget === t ? 'var(--accent)' : 'var(--text-muted)'};
-            "
-            title="每日目标次数"
-            onclick={() => (quickTarget = t)}
+            class="md:hidden btn-primary h-7 px-3 text-[12px] shrink-0 whitespace-nowrap cursor-pointer"
+            onclick={submitQuickHabit}
           >
-            {t === 1 ? '单次' : `${t}次/日`}
-          </button>
-        {/each}
-        {#if quickName.trim()}
-          <button type="button" class="btn-primary h-7 px-3 text-[12px] ml-1 cursor-pointer" onclick={submitQuickHabit}>
             添加
           </button>
         {/if}
+      </div>
+
+      <div
+        class="flex items-center justify-between md:justify-end gap-2 pt-2 md:pt-0 border-t md:border-t-0 shrink-0"
+        style="border-color: var(--border-subtle);"
+      >
+        <span class="md:hidden text-[11px]" style="color: var(--text-muted);">每日目标</span>
+        <div class="flex items-center gap-1 flex-wrap">
+          {#each [1, 3, 8] as t}
+            <button
+              type="button"
+              class="h-6.5 px-2.5 md:px-2 rounded-md text-[11.5px] font-mono-num whitespace-nowrap cursor-pointer transition-colors"
+              style="
+                background: {quickTarget === t ? 'var(--accent-soft)' : 'var(--bg-subtle)'};
+                color: {quickTarget === t ? 'var(--accent)' : 'var(--text-muted)'};
+              "
+              title="每日目标次数"
+              onclick={() => (quickTarget = t)}
+            >
+              {t === 1 ? '单次' : `${t}次/日`}
+            </button>
+          {/each}
+          {#if quickName.trim()}
+            <button
+              type="button"
+              class="hidden md:inline-flex items-center btn-primary h-7 px-3 text-[12px] ml-1 shrink-0 whitespace-nowrap cursor-pointer"
+              onclick={submitQuickHabit}
+            >
+              添加
+            </button>
+          {/if}
+        </div>
       </div>
     </div>
 
@@ -460,8 +498,8 @@
               </div>
 
               <!-- 7-Day Interactive Strip + Mobile Action Icons -->
-              <div class="flex items-center justify-between md:justify-end gap-2 pt-2 md:pt-0 border-t md:border-t-0 shrink-0" style="border-color: var(--border-subtle);">
-                <div class="flex items-center gap-1.5">
+              <div class="flex items-center justify-between md:justify-end gap-1.5 sm:gap-2 pt-2 md:pt-0 border-t md:border-t-0 shrink-0" style="border-color: var(--border-subtle);">
+                <div class="flex items-center gap-1 sm:gap-1.5">
                   {#each weekDays as wd, wIdx}
                     {@const key = toDateStr(wd)}
                     {@const isFuture = key > todayKey}
@@ -476,7 +514,7 @@
                       <button
                         type="button"
                         disabled={isFuture}
-                        class="w-7 h-7 md:w-6 md:h-6 rounded-md flex items-center justify-center text-[10px] font-mono-num transition-all cursor-pointer disabled:opacity-25 disabled:cursor-default"
+                        class="w-6.5 h-6.5 sm:w-7 sm:h-7 md:w-6 md:h-6 rounded-md flex items-center justify-center text-[10px] font-mono-num transition-all cursor-pointer disabled:opacity-25 disabled:cursor-default"
                         style="
                           background: {hit ? (isToday ? 'var(--success)' : 'var(--accent)') : daySkip ? 'var(--warning-soft)' : 'var(--bg-subtle)'};
                           color: {hit ? '#fff' : daySkip ? 'var(--warning)' : 'var(--text-muted)'};
@@ -574,19 +612,20 @@
 
             <!-- Inline Today Note Editor -->
             {#if noteEditingId === h.id}
-              <div class="px-4 pb-3 pt-1 flex items-center gap-2 border-t" style="border-color: var(--border-subtle);">
+              <div class="px-3.5 md:px-4 pb-3 pt-2 flex items-center gap-2 border-t" style="border-color: var(--border-subtle);">
                 <input
                   type="text"
+                  enterkeyhint="done"
                   bind:value={noteDraft}
-                  placeholder="记录今天的一句话心得（回车保存，清空即删除）..."
-                  class="input-base flex-1 h-8 px-2.5 text-[12.5px]"
+                  placeholder={app.isMobile ? '记录今天的一句话心得（清空即删除）...' : '记录今天的一句话心得（回车保存，清空即删除）...'}
+                  class="input-base flex-1 min-w-0 h-8 px-2.5 text-[12.5px]"
                   onkeydown={(e) => {
                     if (e.key === 'Enter') saveNote(h.id);
                     if (e.key === 'Escape') noteEditingId = null;
                   }}
                 />
-                <button type="button" class="btn-primary h-8 px-3 text-[12px] cursor-pointer" onclick={() => saveNote(h.id)}>保存</button>
-                <button type="button" class="btn-ghost h-8 px-2 text-[12px] cursor-pointer" onclick={() => (noteEditingId = null)}>取消</button>
+                <button type="button" class="btn-primary h-8 px-3 text-[12px] shrink-0 whitespace-nowrap cursor-pointer" onclick={() => saveNote(h.id)}>保存</button>
+                <button type="button" class="btn-ghost h-8 px-2 text-[12px] shrink-0 whitespace-nowrap cursor-pointer" onclick={() => (noteEditingId = null)}>取消</button>
               </div>
             {/if}
           </div>
@@ -595,14 +634,100 @@
 
       <!-- Compact 30-Day Consistency Matrix -->
       <section class="surface-card p-4 space-y-3">
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-2">
           <span class="text-[12.5px] font-medium" style="color: var(--text-secondary);">近 30 天节律</span>
-          <span class="text-[11.5px]" style="color: var(--text-muted);">最右一格为今天 · 悬停看详情</span>
+          <span class="text-[11px] md:text-[11.5px]" style="color: var(--text-muted);">
+            {app.isMobile ? '右下角为今天 · 点击看详情' : '最右一格为今天 · 悬停看详情'}
+          </span>
         </div>
-        <div class="space-y-2.5 overflow-x-auto no-scrollbar">
+
+        <!-- Mobile: 15×2 full-width grid per habit (All 30 days visible with zero clipping!) -->
+        <div class="md:hidden space-y-3">
+          {#each activeHabits as h (h.id)}
+            {@const hit30 = recent30.filter((d) => habitHit(h, toDateStr(d))).length}
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2 text-[12.5px]">
+                <span class="truncate font-medium" style="color: var(--text-secondary);">{h.name}</span>
+                <span class="text-[11px] font-mono-num shrink-0" style="color: var(--text-muted);">
+                  近30天 {hit30}/30
+                </span>
+              </div>
+              <div class="grid grid-cols-[repeat(15,minmax(0,1fr))] gap-1">
+                {#each recent30 as d}
+                  {@const key = toDateStr(d)}
+                  {@const hit = habitHit(h, key)}
+                  {@const skip = habitIsSkipped(h, key)}
+                  {@const isToday = key === todayKey}
+                  {@const cnt = habitCountOn(h, key)}
+                  {@const nt = h.notes?.[key]}
+                  {@const isSel = selected30Day?.habitId === h.id && selected30Day?.key === key}
+                  <button
+                    type="button"
+                    class="aspect-square rounded-[3px] transition-transform active:scale-95 cursor-pointer"
+                    aria-label="{h.name} {key}"
+                    style="
+                      background: {hit ? (isToday ? 'var(--success)' : 'var(--accent)') : skip ? 'var(--warning-soft)' : 'var(--heat-0)'};
+                      outline: {isSel ? '1.5px solid var(--text-primary)' : isToday ? '1.5px solid var(--accent-ring)' : 'none'};
+                    "
+                    onclick={() => {
+                      if (isSel) {
+                        selected30Day = null;
+                      } else {
+                        selected30Day = {
+                          habitId: h.id,
+                          habitName: h.name,
+                          key,
+                          hit,
+                          skip,
+                          cnt,
+                          target: Math.max(1, h.daily_target || 1),
+                          note: nt,
+                        };
+                      }
+                    }}
+                  ></button>
+                {/each}
+              </div>
+            </div>
+          {/each}
+
+          {#if selected30Day}
+            <div
+              class="rounded-lg px-3 py-2 text-[12px] flex items-start justify-between gap-2 anim-fade"
+              style="background: var(--bg-subtle); border: 1px solid var(--border-subtle);"
+            >
+              <div class="min-w-0 space-y-0.5">
+                <div class="flex items-center flex-wrap gap-x-2 gap-y-0.5">
+                  <span class="font-mono-num font-semibold">{selected30Day.key}</span>
+                  <span class="truncate" style="color: var(--text-secondary);">{selected30Day.habitName}</span>
+                  <span style="color: {selected30Day.hit ? 'var(--success)' : selected30Day.skip ? 'var(--warning)' : 'var(--text-muted)'};">
+                    {selected30Day.hit
+                      ? `已打卡${selected30Day.target > 1 ? ` (${selected30Day.cnt}/${selected30Day.target})` : ''}`
+                      : selected30Day.skip
+                        ? '休息日'
+                        : '未打卡'}
+                  </span>
+                </div>
+                {#if selected30Day.note}
+                  <div class="text-[11.5px]" style="color: var(--text-secondary);">「{selected30Day.note}」</div>
+                {/if}
+              </div>
+              <button
+                type="button"
+                class="btn-ghost w-5.5 h-5.5 flex items-center justify-center shrink-0 cursor-pointer"
+                onclick={() => (selected30Day = null)}
+              >
+                <X class="w-3.5 h-3.5" />
+              </button>
+            </div>
+          {/if}
+        </div>
+
+        <!-- Desktop: Crisp single-row 30-day strip -->
+        <div class="hidden md:block space-y-2.5 overflow-x-auto no-scrollbar">
           {#each activeHabits as h (h.id)}
             <div class="flex items-center justify-between gap-3 min-w-[540px]">
-              <span class="text-[12.5px] truncate w-28 md:w-36 shrink-0" style="color: var(--text-secondary);">{h.name}</span>
+              <span class="text-[12.5px] truncate w-36 shrink-0" style="color: var(--text-secondary);">{h.name}</span>
               <div class="flex items-center gap-1 flex-1 justify-end">
                 {#each recent30 as d}
                   {@const key = toDateStr(d)}

@@ -20,6 +20,7 @@
     Undo2,
   } from '@lucide/svelte';
   import { app } from '../lib/store.svelte';
+  import { updater } from '../lib/updater.svelte';
   import { formatDurationSecs, habitHit, habitIsScheduled, todayDate, toDateStr } from '../lib/date';
   import type { PageId } from '../lib/types';
 
@@ -386,14 +387,22 @@
     <!-- Settings + Theme + Undo/Redo -->
     <div class="flex items-center {collapsed ? 'flex-col gap-1' : 'justify-between gap-1'}">
       <button
-        class="btn-ghost flex items-center gap-2 h-8 px-2 text-[13px] cursor-pointer {collapsed ? 'w-9 justify-center px-0' : 'flex-1'}"
+        class="relative btn-ghost flex items-center gap-2 h-8 px-2 text-[13px] cursor-pointer {collapsed ? 'w-9 justify-center px-0' : 'flex-1'}"
         style={app.page === 'settings' ? 'background: var(--accent-soft); color: var(--accent);' : ''}
-        title="设置与数据"
+        title={updater.hasUpdate && updater.latest ? `设置与数据（有新版本 v${updater.latest.version}）` : '设置与数据'}
         onclick={() => app.setPage('settings')}
       >
-        <Settings class="w-4 h-4 shrink-0" />
+        <span class="relative shrink-0">
+          <Settings class="w-4 h-4" />
+          {#if updater.hasUpdate && collapsed}
+            <span class="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full" style="background: var(--success);"></span>
+          {/if}
+        </span>
         {#if !collapsed}
-          <span>设置与数据</span>
+          <span class="truncate">设置与数据</span>
+          {#if updater.hasUpdate}
+            <span class="ml-auto w-2 h-2 rounded-full shrink-0" style="background: var(--success);"></span>
+          {/if}
         {/if}
       </button>
 
